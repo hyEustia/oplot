@@ -12,7 +12,7 @@ def main(argv=None):
   boxplot   groups.csv         列名含 group 和 value
   kde       points.csv         两列(x,y) 或 三列(x,y,z)
   entropy   matrix.csv         第一列=方案名，其余列=指标
-  pca       matrix.csv         行=样本，列=特征
+  pca       pca.csv            行=样本，列=特征
   roc       scores.csv         两列 y_true(0/1) 与 y_score
   violin    groups.csv         列名含 group 和 value
 
@@ -20,6 +20,8 @@ def main(argv=None):
   oplot heatmap examples/expression.csv out/
   oplot kde     examples/points.csv      out/
   oplot entropy examples/matrix.csv      out/
+  oplot pca     examples/pca.csv          out/
+  oplot roc     examples/roc.csv          out/
 """)
         return 0
 
