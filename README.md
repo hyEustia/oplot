@@ -6,6 +6,8 @@
 
 ![showcase](showcase.png)
 
+![test](https://github.com/hyEustia/oplot/actions/workflows/test.yml/badge.svg)
+
 ---
 
 ## 装

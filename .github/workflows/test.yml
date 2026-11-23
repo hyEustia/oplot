@@ -1,0 +1,63 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ['3.10', '3.12']
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: 装依赖
+        run: |
+          python -m pip install --upgrade pip
+          pip install numpy pandas matplotlib scipy scikit-image
+
+      - name: 中文字体（图里可能有中文）
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-cjk || true
+
+      - name: 装包
+        run: pip install -e .
+
+      - name: 跑全部示例
+        run: ./demo.sh out
+
+      - name: 检查产物
+        run: |
+          set -e
+          n=0
+          for f in heatmap volcano boxplot kde2d pca roc violin fig; do
+            p="out/$f.png"
+            if [ -f "$p" ] && [ -s "$p" ]; then
+              echo "✓ $p ($(stat -c%s "$p") bytes)"
+              n=$((n+1))
+            else
+              echo "✗ 缺 $p"; exit 1
+            fi
+          done
+          [ "$n" -eq 8 ] || { echo "只出了 $n 张，应该 8 张"; exit 1; }
+          echo "8 张全出。"
+
+      - name: 检查 CSV
+        run: |
+          test -s out/weights.csv
+          test -s out/scores.csv
+          echo "✓ weights.csv / scores.csv"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: figures-py${{ matrix.python-version }}
+          path: out/
