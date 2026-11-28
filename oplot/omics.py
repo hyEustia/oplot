@@ -96,10 +96,14 @@ def volcano(path, out='volcano.png', fc=1.0, p=0.05, n_label=8):
         ax.annotate(df.iloc[i, 0], (lfc[i], yy), fontsize=5,
                     xytext=(3, 2), textcoords='offset points',
                     arrowprops=dict(arrowstyle='-', lw=.35, color='#666'))
+    # 图例放到轴外正上方横排 —— 放轴内会压住左上角的基因标注
     ax.legend(handles=[Patch(color=RED, label=f'Up ({up.sum()})'),
                        Patch(color=BLUE, label=f'Down ({dn.sum()})'),
                        Patch(color='#C8CDD3', label=f'NS ({(~up & ~dn).sum()})')],
-              fontsize=6, loc='upper left', frameon=False)
+              fontsize=6, frameon=False, ncol=3,
+              loc='lower left', bbox_to_anchor=(0, 1.00),
+              handlelength=0.9, handleheight=0.8,
+              columnspacing=1.0, borderaxespad=0.2)
     fig.tight_layout()
     fig.savefig(out, bbox_inches='tight', facecolor='white')
     print('→', out)
