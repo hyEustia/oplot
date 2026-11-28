@@ -254,5 +254,69 @@ class TestOutputFormat(unittest.TestCase):
         self.assertAlmostEqual(float(dpi[0]), 300, delta=1.0)
 
 
+# ---------------------------------------------------------------- 脏输入
+class TestDirtyInput(unittest.TestCase):
+    """真实用户的 CSV 不会像 examples/ 那么干净。
+
+    这组测的不是「算得对不对」，是「出问题时有没有一句人话」——
+    尤其是「只有表头」和「空文件」：以前会静默产出一张空图。
+    """
+
+    @staticmethod
+    def _csv(text):
+        d = tempfile.mkdtemp()
+        path = os.path.join(d, 'in.csv')
+        with open(path, 'w', encoding='utf-8') as f:
+            f.write(text)
+        return path
+
+    @staticmethod
+    def _out(name='x.png'):
+        return os.path.join(tempfile.mkdtemp(), name)
+
+    def test_header_only_raises(self):
+        from oplot.omics import volcano
+        path = self._csv('gene,log2FC,pvalue\n')
+        with self.assertRaises(SystemExit):
+            volcano(path, self._out('volcano.png'))
+
+    def test_empty_file_raises(self):
+        from oplot.omics import volcano
+        with self.assertRaises(SystemExit):
+            volcano(self._csv(''), self._out('volcano.png'))
+
+    def test_missing_file_raises(self):
+        from oplot.omics import volcano
+        with self.assertRaises(SystemExit):
+            volcano('/definitely/not/here.csv', self._out('volcano.png'))
+
+    def test_bom_from_excel_is_fine(self):
+        # Excel 存 UTF-8 会带 BOM，中文用户十有八九这么导出
+        from oplot.omics import volcano
+        text = '\ufeffgene,log2FC,pvalue\nG1,1.5,0.01\nG2,-2.0,0.02\n'
+        out = self._out('volcano.png')
+        volcano(self._csv(text), out)
+        self.assertGreater(os.path.getsize(out), 0)
+
+    def test_heatmap_partial_missing_still_draws(self):
+        # 缺一格 → 仍出图（那一格画成灰色），不是整行丢掉
+        from oplot.omics import heatmap
+        out = self._out('heatmap.png')
+        heatmap(self._csv(',C1,C2,C3\nG1,1,2,3\nG2,4,,6\nG3,7,8,9\n'), out)
+        self.assertGreater(os.path.getsize(out), 0)
+
+    def test_heatmap_all_text_raises(self):
+        # 全是非数值 → 一行都画不了，必须报错而不是画一张灰图
+        from oplot.omics import heatmap
+        with self.assertRaises(SystemExit):
+            heatmap(self._csv(',C1,C2\nG1,abc,def\n'), self._out('heatmap.png'))
+
+    def test_heatmap_drops_rows_with_one_value(self):
+        # 只剩一个有效值算不出 z-score，该整行丢掉
+        from oplot.omics import heatmap
+        with self.assertRaises(SystemExit):
+            heatmap(self._csv(',C1,C2\nG1,1,NA\n'), self._out('heatmap.png'))
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)
