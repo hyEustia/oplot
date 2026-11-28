@@ -30,7 +30,7 @@ run heatmap  heatmap.png  expression.csv
 run volcano  volcano.png  deg.csv
 run boxplot  boxplot.png  groups.csv
 run kde      kde2d.png    points.csv
-run entropy  fig.png      matrix.csv
+run entropy  entropy.png  matrix.csv
 run pca      pca.png      pca.csv
 run roc      roc.png      roc.csv
 run violin   violin.png   groups.csv

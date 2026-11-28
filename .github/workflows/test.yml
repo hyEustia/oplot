@@ -39,7 +39,7 @@ jobs:
         run: |
           set -e
           n=0
-          for f in heatmap volcano boxplot kde2d pca roc violin fig; do
+          for f in heatmap volcano boxplot kde2d pca roc violin entropy; do
             p="out/$f.png"
             if [ -f "$p" ] && [ -s "$p" ]; then
               echo "✓ $p ($(stat -c%s "$p") bytes)"

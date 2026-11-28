@@ -6,7 +6,7 @@
 输出：
     weights.csv   各指标权重
     scores.csv    各方案得分与排名
-    fig.png       权重条形图 + 得分排名图
+    entropy.png   权重条形图 + 得分排名图
 """
 import sys
 import os
@@ -105,8 +105,8 @@ def main(path, outdir='.'):
     ax.set_xlim(0, max(C) * 1.2)
 
     fig.tight_layout()
-    fig.savefig(os.path.join(outdir, 'fig.png'), bbox_inches='tight', facecolor='white')
-    print(os.path.join(outdir, 'weights.csv'), '/ scores.csv / fig.png 已生成')
+    fig.savefig(os.path.join(outdir, 'entropy.png'), bbox_inches='tight', facecolor='white')
+    print(os.path.join(outdir, 'weights.csv'), '/ scores.csv / entropy.png 已生成')
     print('\n权重：')
     print(wt.to_string(index=False))
     print('\n排名：')

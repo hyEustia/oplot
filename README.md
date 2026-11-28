@@ -59,7 +59,7 @@ python -m oplot.cli violin  examples/groups.csv     out/
 | `volcano` | `volcano.png` |
 | `boxplot` | `boxplot.png` |
 | `kde` | `kde2d.png`（三列时还有 `kde3d.png`） |
-| `entropy` | `fig.png` / `weights.csv` / `scores.csv` |
+| `entropy` | `entropy.png` / `weights.csv` / `scores.csv` |
 | `pca` | `pca.png` |
 | `roc` | `roc.png` |
 | `violin` | `violin.png` |
