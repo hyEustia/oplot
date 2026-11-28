@@ -318,5 +318,38 @@ class TestDirtyInput(unittest.TestCase):
             heatmap(self._csv(',C1,C2\nG1,1,NA\n'), self._out('heatmap.png'))
 
 
+# ---------------------------------------------------------------- 中文字体
+class TestChineseFont(unittest.TestCase):
+    """CI 里装了 fonts-noto-cjk，但如果装了没生效，中文会变成方框。
+
+    而 CI 原来的产物检查只看「文件存在且非空」—— 一张全是豆腐块的图
+    照样能过。matplotlib 缺字时会发 'Glyph ... missing from font(s)'，
+    所以把「没有缺字警告」变成一条断言。
+
+    （实测：本机 0 条；把 font.sans-serif 换成 DejaVu Sans 之后 50 条。）
+    """
+
+    def test_entropy_chinese_has_no_missing_glyphs(self):
+        import contextlib
+        import io as _io
+        import warnings
+        from oplot.entropy import run
+
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        buf = _io.StringIO()          # run() 会打一堆表，别污染测试输出
+        with warnings.catch_warnings(record=True) as caught, \
+                contextlib.redirect_stdout(buf):
+            warnings.simplefilter('always')
+            run(os.path.join(root, 'examples', 'matrix.csv'),
+                tempfile.mkdtemp())
+
+        missing = [str(w.message) for w in caught
+                   if 'Glyph' in str(w.message) and 'missing from font' in str(w.message)]
+        self.assertEqual(
+            missing, [],
+            f'中文字体没生效，图里会是方框（缺 {len(missing)} 个字形）。'
+            f'CI 里装 fonts-noto-cjk 那一步可能没起作用。例如：{missing[:3]}')
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)
