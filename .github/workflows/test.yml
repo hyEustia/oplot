@@ -51,6 +51,13 @@ jobs:
           [ "$n" -eq 8 ] || { echo "只出了 $n 张，应该 8 张"; exit 1; }
           echo "8 张全出。"
 
+      - name: 检查 oplot 命令（对外宣传的就是这一条）
+        run: |
+          set -e
+          oplot roc examples/roc.csv /tmp/cli_check
+          test -s /tmp/cli_check/roc.png
+          echo "✓ oplot 入口可用"
+
       - name: 检查 CSV
         run: |
           test -s out/weights.csv

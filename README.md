@@ -13,17 +13,14 @@
 ## 装
 
 ```bash
-pip install numpy pandas matplotlib scipy scikit-image
+git clone https://github.com/hyEustia/oplot.git
+cd oplot
+pip install -e .
 ```
 
-（或用你自己的 venv）
+（numpy / pandas / matplotlib / scipy / scikit-image 会一起装上。建议放在 venv 里。）
 
-然后：
-
-```bash
-git clone <this-repo>
-cd opensci-plot
-```
+装完会多一条 `oplot` 命令。**不想装也行**——克隆下来直接用 `python -m oplot.cli`，两个入口完全等价。
 
 ---
 
@@ -41,15 +38,17 @@ cd opensci-plot
 ## 用
 
 ```bash
-python -m oplot.cli heatmap examples/expression.csv out/
-python -m oplot.cli volcano examples/deg.csv        out/
-python -m oplot.cli boxplot examples/groups.csv     out/
-python -m oplot.cli kde     examples/points.csv     out/
-python -m oplot.cli entropy examples/matrix.csv     out/
-python -m oplot.cli pca     examples/pca.csv        out/
-python -m oplot.cli roc     examples/roc.csv        out/
-python -m oplot.cli violin  examples/groups.csv     out/
+oplot heatmap examples/expression.csv out/
+oplot volcano examples/deg.csv        out/
+oplot boxplot examples/groups.csv     out/
+oplot kde     examples/points.csv     out/
+oplot entropy examples/matrix.csv     out/
+oplot pca     examples/pca.csv        out/
+oplot roc     examples/roc.csv        out/
+oplot violin  examples/groups.csv     out/
 ```
+
+（没 `pip install` 的话，把 `oplot` 换成 `python -m oplot.cli`，参数一模一样。）
 
 输出：
 
