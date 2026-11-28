@@ -15,6 +15,11 @@ import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.patches import Patch
 
+try:
+    from ._io import read_table
+except ImportError:        # 允许 python oplot/omics.py 这种直接跑
+    from _io import read_table
+
 plt.rcParams.update({
     'font.sans-serif': ['Noto Sans CJK SC', 'DejaVu Sans'],
     'axes.unicode_minus': False,
@@ -33,13 +38,38 @@ HMAP = LinearSegmentedColormap.from_list('hm', ['#08306B', '#4292C6', '#FFFFFF',
 
 # ---------------- 热图 ----------------
 def heatmap(path, out='heatmap.png', top=40):
-    df = pd.read_csv(path, index_col=0)
+    df = read_table(path, index_col=0)
+    # 非数值（"NA"、"-"、空串）一律当缺失，不要让它变成 object 列
+    df = df.apply(pd.to_numeric, errors='coerce')
+    # 有效值少于 2 个的行算不出 z-score（标准差是 NaN），整行都会变空
+    valid = df.notna().sum(axis=1)
+    dead = valid < 2
+    if dead.any():
+        allnan = int((valid == 0).sum())
+        lonely = int(dead.sum()) - allnan
+        bits = []
+        if allnan:
+            bits.append(f'{allnan} 行整行没数据')
+        if lonely:
+            bits.append(f'{lonely} 行只剩一个值（算不出 z-score）')
+        print(f'⚠ 丢掉 {"、".join(bits)}的基因')
+        df = df[~dead]
+    if df.shape[0] == 0:
+        raise SystemExit('整张表都是空的（或全是非数值），没有可画的行')
+    if df.shape[1] == 0:
+        raise SystemExit('只有行名，没有样本列')
     if df.shape[0] > top:                       # 取方差最大的前 N 行
         df = df.loc[df.var(axis=1).sort_values(ascending=False).index[:top]]
     z = df.sub(df.mean(axis=1), axis=0).div(df.std(axis=1).replace(0, 1), axis=0)
 
     fig, ax = plt.subplots(figsize=(3.6, 4.2))
-    im = ax.imshow(z.values, aspect='auto', cmap=HMAP, vmin=-2, vmax=2,
+    # 缺数据的格子必须看得出是「缺」，不能和「值为 0」一样白
+    n_na = int(z.isna().values.sum())
+    if n_na:
+        print(f'⚠ {n_na} 个格子没有数据，画成灰色')
+    cmap = HMAP.copy()
+    cmap.set_bad('#D9D9D9')
+    im = ax.imshow(z.values, aspect='auto', cmap=cmap, vmin=-2, vmax=2,
                    interpolation='nearest')
     ax.set_xticks(range(df.shape[1]))
     ax.set_xticklabels(df.columns, rotation=45, ha='right', fontsize=6)
@@ -83,7 +113,7 @@ def pick_label_idx(x, y, mask, n_label=8, x_frac=0.10, y_frac=0.06):
 
 # ---------------- 火山图 ----------------
 def volcano(path, out='volcano.png', fc=1.0, p=0.05, n_label=8):
-    df = pd.read_csv(path)
+    df = read_table(path)
     cols = {c.lower(): c for c in df.columns}
     fc_col = cols.get('log2fc') or cols.get('log2fc'.replace('fc', 'foldchange'))
     p_col = next((cols[k] for k in ('padj', 'pvalue', 'p', 'p_val') if k in cols), None)
@@ -128,7 +158,7 @@ def volcano(path, out='volcano.png', fc=1.0, p=0.05, n_label=8):
 
 # ---------------- 箱线图 ----------------
 def boxplot(path, out='boxplot.png', jitter=True):
-    df = pd.read_csv(path)
+    df = read_table(path)
     cols = {c.lower(): c for c in df.columns}
     g_col = next((cols[k] for k in ('group', 'condition', 'label') if k in cols), df.columns[0])
     v_col = next((cols[k] for k in ('value', 'expr', 'expression', 'score') if k in cols),

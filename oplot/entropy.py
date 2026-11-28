@@ -16,6 +16,11 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
+try:
+    from ._io import read_table
+except ImportError:        # 允许 python oplot/entropy.py 这种直接跑
+    from _io import read_table
+
 plt.rcParams.update({'font.sans-serif': ['Noto Sans CJK SC', 'Noto Sans CJK', 'DejaVu Sans'],
                      'axes.unicode_minus': False, 'font.size': 9,
                      'axes.spines.top': False, 'axes.spines.right': False,
@@ -50,7 +55,7 @@ def topsis(X, w):
 
 
 def main(path, outdir='.'):
-    df = pd.read_csv(path)
+    df = read_table(path)
     names = df.iloc[:, 0].astype(str).values
     raw = df.iloc[:, 1:].astype(float).values
 

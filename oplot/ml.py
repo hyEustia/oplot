@@ -12,6 +12,11 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
+try:
+    from ._io import read_table
+except ImportError:        # 允许 python oplot/ml.py 这种直接跑
+    from _io import read_table
+
 plt.rcParams.update({
     'font.sans-serif': ['Noto Sans CJK SC', 'DejaVu Sans'],
     'axes.unicode_minus': False,
@@ -30,7 +35,7 @@ PALETTE = [BLUE, ORANGE, GREEN, RED, '#7B8B9A', '#CC79A7', '#56B4E9']
 # ---------------- PCA ----------------
 def pca(path, out='pca.png', group_col=None):
     """行=样本，列=特征。非数值列自动当样本名/分组。"""
-    df = pd.read_csv(path)
+    df = read_table(path)
     num = df.select_dtypes(include=[np.number])
 
     # 自动找分组列：优先列名叫 group/cluster/label/class，否则取第一个非数值列
@@ -79,7 +84,7 @@ def pca(path, out='pca.png', group_col=None):
 
 # ---------------- ROC ----------------
 def roc(path, out='roc.png', label_col='y_true', score_col='y_score'):
-    df = pd.read_csv(path)
+    df = read_table(path)
     if label_col not in df.columns or score_col not in df.columns:
         # 退化为前两列
         label_col, score_col = df.columns[0], df.columns[1]
@@ -119,7 +124,7 @@ def roc(path, out='roc.png', label_col='y_true', score_col='y_score'):
 
 # ---------------- 小提琴图 ----------------
 def violin(path, out='violin.png', group_col='group', value_col='value'):
-    df = pd.read_csv(path)
+    df = read_table(path)
     if group_col not in df.columns:
         group_col, value_col = df.columns[0], df.columns[1]
     groups = list(pd.unique(df[group_col].astype(str)))

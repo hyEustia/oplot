@@ -14,6 +14,11 @@ from matplotlib.colors import LinearSegmentedColormap
 from scipy.stats import gaussian_kde
 from skimage import measure
 
+try:
+    from ._io import read_table
+except ImportError:        # 允许 python oplot/kde.py 这种直接跑
+    from _io import read_table
+
 plt.rcParams.update({
     'font.sans-serif': ['Noto Sans CJK SC', 'Noto Sans CJK SC', 'DejaVu Sans'],
     'axes.unicode_minus': False,
@@ -30,7 +35,7 @@ CMAP = LinearSegmentedColormap.from_list('bwo', ['#08306B', '#4292C6', '#FFFFFF'
 
 
 def load(path):
-    df = pd.read_csv(path)
+    df = read_table(path)
     ncol = df.shape[1]
     if ncol < 2:
         raise SystemExit('至少两列（x, y）')
