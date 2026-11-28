@@ -86,14 +86,21 @@ def volcano(path, out='volcano.png', fc=1.0, p=0.05, n_label=8):
 
     # 标注最显著的几个（只标显著的；竖直方向错开避免重叠）
     cand = np.where(up | dn)[0]
-    cand = cand[np.argsort(-y[cand])][:n_label]
-    used = []
+    cand = cand[np.argsort(-y[cand])]
+    # 去重只在「x、y 两个方向都太近」时才丢 —— 原来只看 y，
+    # 三千行数据里最显著的八个点全挤在 y≈5，会被削到只剩一个。
+    xr = max(float(lfc.max() - lfc.min()), 1e-9)
+    yr = max(float(y.max() - y.min()), 1e-9)
+    kept = []
     for i in cand:
-        yy = y[i]
-        if any(abs(yy - u) < 0.12 * y.max() for u in used):
+        if len(kept) >= n_label:
+            break
+        xx, yy = lfc[i], y[i]
+        if any(abs(xx - kx) < 0.10 * xr and abs(yy - ky) < 0.06 * yr
+               for kx, ky in kept):
             continue
-        used.append(yy)
-        ax.annotate(df.iloc[i, 0], (lfc[i], yy), fontsize=5,
+        kept.append((xx, yy))
+        ax.annotate(df.iloc[i, 0], (xx, yy), fontsize=5,
                     xytext=(3, 2), textcoords='offset points',
                     arrowprops=dict(arrowstyle='-', lw=.35, color='#666'))
     # 图例放到轴外正上方横排 —— 放轴内会压住左上角的基因标注
