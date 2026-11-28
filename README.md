@@ -6,6 +6,8 @@
 
 ![showcase](showcase.png)
 
+（这张图不是手工拼的。改了绘图代码之后跑一遍 `./demo.sh out && python tools/make_showcase.py` 就不会过期 —— 以前它是手工做的，README 上挂了三天前的旧图。）
+
 ![test](https://github.com/hyEustia/oplot/actions/workflows/test.yml/badge.svg)
 
 ---
