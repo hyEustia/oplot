@@ -1,0 +1,224 @@
+"""oplot 的数学断言。
+
+跑法：
+    python -m unittest discover -s tests -v
+
+只测「算得对不对」，不测「图好不好看」——后者 demo.sh + CI 的产物检查已经覆盖。
+"""
+
+import os
+import sys
+import tempfile
+import unittest
+
+import matplotlib
+matplotlib.use("Agg")
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from oplot.entropy import entropy_weight, topsis   # noqa: E402
+from oplot.kde import kde_grid                     # noqa: E402
+from oplot.ml import roc                           # noqa: E402
+from oplot.omics import pick_label_idx             # noqa: E402
+
+
+# ---------------------------------------------------------------- 熵值法
+class TestEntropyWeight(unittest.TestCase):
+    def setUp(self):
+        self.rng = np.random.default_rng(0)
+
+    def test_weights_sum_to_one(self):
+        X = self.rng.random((6, 4)) + 1e-6
+        w, _, _ = entropy_weight(X)
+        self.assertAlmostEqual(float(w.sum()), 1.0, places=10)
+
+    def test_weights_are_nonnegative(self):
+        X = self.rng.random((8, 5)) + 1e-6
+        w, _, _ = entropy_weight(X)
+        self.assertTrue((w >= 0).all(), f'出现负权重: {w}')
+
+    def test_entropy_in_unit_interval(self):
+        # E = -1/ln(n) * Σ p ln p，理论上落在 [0, 1]
+        X = self.rng.random((7, 5)) + 1e-6
+        _, E, _ = entropy_weight(X)
+        self.assertTrue(((E >= -1e-9) & (E <= 1 + 1e-9)).all(), f'E={E}')
+
+    def test_constant_indicator_gets_zero_weight(self):
+        # 一整列都是同一个数 = 没有区分度 = 权重必须是 0
+        X = self.rng.random((6, 3)) + 0.1
+        X = np.column_stack([X, np.full(6, 5.0)])
+        w, E, _ = entropy_weight(X)
+        self.assertAlmostEqual(float(w[3]), 0.0, places=6)
+        self.assertAlmostEqual(float(E[3]), 1.0, places=6)
+
+    def test_all_constant_raises_instead_of_nan(self):
+        # 全常数时 d.sum()==0，旧代码会静默返回 nan
+        with self.assertRaises(ValueError):
+            entropy_weight(np.ones((4, 3)))
+
+
+# ---------------------------------------------------------------- TOPSIS
+class TestTopsis(unittest.TestCase):
+    def test_scores_in_unit_interval(self):
+        rng = np.random.default_rng(3)
+        X = rng.random((7, 4))
+        C = topsis(X, np.full(4, 0.25))
+        self.assertTrue(((C >= -1e-12) & (C <= 1 + 1e-12)).all(), f'C={C}')
+
+    def test_dominated_scheme_scores_lower(self):
+        # 第 0 行在每个指标上都 >= 第 1 行 → 贴近度必须严格更高
+        X = np.array([[1.0, 1.0, 1.0],
+                      [0.0, 0.0, 0.0],
+                      [1.0, 1.0, 0.0]])
+        C = topsis(X, np.full(3, 1 / 3))
+        self.assertGreater(float(C[0]), float(C[1]))
+
+    def test_ideal_point_scores_one(self):
+        # 全指标都取到最好值的那一行，贴近度应该是 1
+        X = np.array([[1.0, 1.0],
+                      [0.0, 0.5],
+                      [0.2, 0.0]])
+        C = topsis(X, np.array([0.5, 0.5]))
+        self.assertAlmostEqual(float(C[0]), 1.0, places=10)
+
+
+# ---------------------------------------------------------------- KDE
+class TestKdeGrid(unittest.TestCase):
+    def test_density_integrates_to_one(self):
+        # 归一化是 2026-11-28 修的：不归一化的话色条上的数随样本量变，
+        # 两张不同 N 的图放一起就没法比。
+        rng = np.random.default_rng(4)
+        pts = rng.normal(0, 1, (2000, 2))
+        xc, yc, ZZ = kde_grid(pts, n=160, bw=0.35)
+        dx = float(xc[1] - xc[0])
+        dy = float(yc[1] - yc[0])
+        mass = float(ZZ.sum()) * dx * dy
+        self.assertAlmostEqual(mass, 1.0, delta=0.03)
+
+    def test_grid_shapes_line_up(self):
+        rng = np.random.default_rng(5)
+        pts = rng.normal(0, 1, (300, 2))
+        xc, yc, ZZ = kde_grid(pts, n=80, bw=0.35)
+        self.assertEqual(ZZ.shape, (len(yc), len(xc)))
+
+    def test_density_is_nonnegative(self):
+        rng = np.random.default_rng(6)
+        pts = rng.normal(0, 1, (300, 2))
+        _, _, ZZ = kde_grid(pts, n=60, bw=0.35)
+        self.assertTrue((ZZ >= 0).all())
+
+
+# ---------------------------------------------------------------- 火山图标注
+class TestPickLabelIdx(unittest.TestCase):
+    def test_clustered_top_does_not_collapse_to_one(self):
+        """回归测试：修复前会削到只剩 1 个标签。
+
+        构造要点：最显著的 8 个点 y 全挤在 5.00–5.07（簇内 Δy≈0.01），
+        另放两个 y=0.1 的点把 y 的量程撑到 4.97 —— 这样去重的 y 阈值
+        才真的有杀伤力（0.06×4.97≈0.30 > 0.01）。
+
+        这 8 个点的 x 间隔 1.0，x 量程 8.0 → x 阈值 0.80 < 1.0，
+        所以「x 上分得开」，应当全部保留。
+
+        旧逻辑只看 |Δy| < 0.12×max(y)≈0.61，这 8 个点会互相判重 → 只剩 1 个。
+        """
+        x = np.array([-4., -3., -2., -1., 1., 2., 3., 4., 0., 0.5])
+        y = np.array([5.00, 5.01, 5.02, 5.03, 5.04, 5.05, 5.06, 5.07,
+                      0.10, 0.10])
+        idx = pick_label_idx(x, y, np.ones(len(x), dtype=bool), n_label=8)
+        self.assertEqual(len(idx), 8, f'只挑到 {len(idx)} 个，应为 8')
+
+    def test_requested_count_is_respected(self):
+        n = 20
+        x = np.linspace(-4, 4, n)
+        y = np.linspace(2.0, 5.0, n)
+        idx = pick_label_idx(x, y, np.ones(n, dtype=bool), n_label=8)
+        self.assertEqual(len(idx), 8)
+
+    def test_chosen_labels_do_not_overlap(self):
+        rng = np.random.default_rng(7)
+        n = 3000
+        x = rng.normal(0, 1.2, n)
+        y = np.abs(rng.normal(0, 1.0, n)) + 0.5
+        mask = (np.abs(x) > 1.0) & (y > 1.3)
+        idx = pick_label_idx(x, y, mask, n_label=8)
+        xr = float(x.max() - x.min())
+        yr = float(y.max() - y.min())
+        for a in range(len(idx)):
+            for b in range(a + 1, len(idx)):
+                i, j = idx[a], idx[b]
+                too_close = (abs(x[i] - x[j]) < 0.10 * xr
+                             and abs(y[i] - y[j]) < 0.06 * yr)
+                self.assertFalse(too_close,
+                                 f'第 {i} 和第 {j} 个标签会压住')
+
+    def test_empty_mask_returns_empty(self):
+        x = np.arange(10.0)
+        y = np.arange(10.0)
+        self.assertEqual(pick_label_idx(x, y, np.zeros(10, dtype=bool)), [])
+
+    def test_respects_mask(self):
+        x = np.arange(10.0)
+        y = np.arange(10.0)
+        mask = np.zeros(10, dtype=bool)
+        mask[[2, 5]] = True
+        idx = pick_label_idx(x, y, mask, n_label=8)
+        self.assertEqual(sorted(idx), [2, 5])
+
+
+# ---------------------------------------------------------------- ROC
+class TestRoc(unittest.TestCase):
+    @staticmethod
+    def _mann_whitney(y, s):
+        """AUC 的秩和定义：(正例秩和 - P(P+1)/2) / (P*N)，与并列无关。"""
+        y = np.asarray(y)
+        s = np.asarray(s, dtype=float)
+        order = np.argsort(s, kind='mergesort')
+        ranks = np.empty(len(s), dtype=float)
+        ranks[order] = np.arange(1, len(s) + 1)
+        # 并列取平均秩
+        for v in np.unique(s):
+            hit = s == v
+            if hit.sum() > 1:
+                ranks[hit] = ranks[hit].mean()
+        P = int((y == 1).sum())
+        N = int((y == 0).sum())
+        return (ranks[y == 1].sum() - P * (P + 1) / 2) / (P * N)
+
+    def _write_and_run(self, y, s):
+        tmp = tempfile.mkdtemp()
+        path = os.path.join(tmp, 'roc.csv')
+        with open(path, 'w', encoding='utf-8') as f:
+            f.write('y_true,y_score\n')
+            for a, b in zip(y, s):
+                f.write(f'{a},{b}\n')
+        return roc(path, os.path.join(tmp, 'roc.png'))
+
+    def test_auc_matches_rank_definition(self):
+        y = np.array([1, 1, 0, 1, 0, 0, 1, 0])
+        s = np.array([.9, .8, .7, .6, .55, .4, .3, .2])
+        got = self._write_and_run(y, s)
+        want = self._mann_whitney(y, s)
+        self.assertAlmostEqual(got, want, places=6)
+
+    def test_perfect_separation_gives_auc_one(self):
+        y = np.array([1, 1, 1, 0, 0, 0])
+        s = np.array([.9, .8, .7, .3, .2, .1])
+        self.assertAlmostEqual(self._write_and_run(y, s), 1.0, places=9)
+
+    def test_reversed_scores_give_auc_zero(self):
+        y = np.array([1, 1, 1, 0, 0, 0])
+        s = np.array([.1, .2, .3, .7, .8, .9])
+        self.assertAlmostEqual(self._write_and_run(y, s), 0.0, places=9)
+
+    def test_single_class_raises(self):
+        y = np.array([1, 1, 1])
+        s = np.array([.9, .5, .1])
+        with self.assertRaises(ValueError):
+            self._write_and_run(y, s)
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)

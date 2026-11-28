@@ -32,6 +32,9 @@ jobs:
       - name: 装包
         run: pip install -e .
 
+      - name: 单元测试（数学断言）
+        run: python -m unittest discover -s tests -v
+
       - name: 跑全部示例
         run: ./demo.sh out
 

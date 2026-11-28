@@ -35,6 +35,16 @@ pip install -e .
 
 ---
 
+## 测
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+（20 个断言，只管「算得对不对」：熵值法权重和为 1、TOPSIS 贴近度在 [0,1]、KDE 密度积分≈1、ROC 的 AUC 与秩和定义一致、火山图标注不互相压住。图画得好不好看归 `./demo.sh` 管。）
+
+---
+
 ## 用
 
 ```bash
