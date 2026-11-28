@@ -39,16 +39,30 @@ def load(path):
 
 
 def kde2d(pts, out='kde2d.png', n=220, bw=0.35):
+    from scipy import ndimage
+
     x, y = pts[:, 0], pts[:, 1]
-    kde = gaussian_kde(np.vstack([x, y]), bw_method=bw)
     xi = np.linspace(x.min() - 0.1 * np.ptp(x), x.max() + 0.1 * np.ptp(x), n)
     yi = np.linspace(y.min() - 0.1 * np.ptp(y), y.max() + 0.1 * np.ptp(y), n)
-    XX, YY = np.meshgrid(xi, yi)
-    ZZ = kde(np.vstack([XX.ravel(), YY.ravel()])).reshape(XX.shape)
+    # 落格 + 高斯平滑，替代逐点求 gaussian_kde：
+    # 220x220 网格 × N 个核，一万点要 6 秒；落格只要几十毫秒。
+    H, _, _ = np.histogram2d(x, y, bins=[xi, yi])
+    dx, dy = xi[1]-xi[0], yi[1]-yi[0]
+    sx = max(bw*float(np.nan_to_num(x.std(ddof=1)))/dx, 0.6)
+    sy = max(bw*float(np.nan_to_num(y.std(ddof=1)))/dy, 0.6)
+    ZZ = ndimage.gaussian_filter(H, sigma=(sx, sy))
+    # 归一化成真正的概率密度（积分=1）：
+    # 否则色条上的数就是"平滑后的点数"，换个样本量图就换了个颜色。
+    ZZ = ZZ / (len(x) * dx * dy)
+    # 密度现在是格心，坐标也要跟着挪半格
+    XX, YY = np.meshgrid(xi[:-1]+dx/2, yi[:-1]+dy/2)
 
     fig, ax = plt.subplots(figsize=(3.4, 3.0))
     cf = ax.contourf(XX, YY, ZZ, levels=14, cmap=CMAP, alpha=.92)
-    ax.contour(XX, YY, ZZ, levels=8, colors='white', linewidths=.45, alpha=.85)
+    # 等值线最低层要抬离 0：数据范围外密度恒为 0，自动分层会
+    # 沿着网格边界画出一圈白色阶梯，看着像脏点。
+    lv = np.linspace(ZZ.max()*0.05, ZZ.max()*0.90, 8)
+    ax.contour(XX, YY, ZZ, levels=lv, colors='white', linewidths=.45, alpha=.85)
     ax.scatter(x, y, s=5, c='black', alpha=.35, linewidths=0)
     ax.set_xlabel('X', fontsize=9)
     ax.set_ylabel('Y', fontsize=9)
@@ -71,9 +85,16 @@ def kde3d(pts, out='kde3d.png', n=90, bw=0.45):
     xi = np.linspace(x.min() - pad*np.ptp(x), x.max() + pad*np.ptp(x), n)
     yi = np.linspace(y.min() - pad*np.ptp(y), y.max() + pad*np.ptp(y), n)
     zi = np.linspace(z.min() - pad*np.ptp(z), z.max() + pad*np.ptp(z), n)
-    XX, YY, ZZ = np.meshgrid(xi, yi, zi, indexing='ij')
-    D = kde(np.vstack([XX.ravel(), YY.ravel(), ZZ.ravel()])).reshape(XX.shape)
-    D = ndimage.gaussian_filter(D, sigma=1.0)
+    # 不逐点求 gaussian_kde：90^3 = 72.9 万个网格点 × N 个核，
+    # 点一多就是几十秒。改成「落格 + 高斯平滑」，视觉等价、快一个量级。
+    H, _ = np.histogramdd(pts[:, :3], bins=[xi, yi, zi])
+    dx, dy, dz = xi[1]-xi[0], yi[1]-yi[0], zi[1]-zi[0]
+    sig = [max(bw * float(pts[:, k].std(ddof=1)) / d, 0.6)
+           for k, d in enumerate((dx, dy, dz))]
+    D = ndimage.gaussian_filter(H, sigma=sig)
+    if D.max() <= 0:
+        print('→ 跳过 kde3d（点位太集中，密度面退化）')
+        return
 
     fig = plt.figure(figsize=(3.6, 3.2))
     ax = fig.add_subplot(111, projection='3d')
@@ -86,9 +107,10 @@ def kde3d(pts, out='kde3d.png', n=90, bw=0.45):
             continue
         # marching_cubes 返回的是体素索引，映射回真实坐标
         v = verts.copy()
-        v[:, 0] = xi[0] + v[:, 0]*(xi[1]-xi[0])
-        v[:, 1] = yi[0] + v[:, 1]*(yi[1]-yi[0])
-        v[:, 2] = zi[0] + v[:, 2]*(zi[1]-zi[0])
+        # +0.5：marching_cubes 给的是格心索引，不是网格节点
+        v[:, 0] = xi[0] + (v[:, 0]+0.5)*dx
+        v[:, 1] = yi[0] + (v[:, 1]+0.5)*dy
+        v[:, 2] = zi[0] + (v[:, 2]+0.5)*dz
         mesh = Poly3DCollection(v[faces], alpha=alpha, facecolor=col, edgecolor='none')
         ax.add_collection3d(mesh)
 
