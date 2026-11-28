@@ -220,5 +220,39 @@ class TestRoc(unittest.TestCase):
             self._write_and_run(y, s)
 
 
+# ---------------------------------------------------------------- 输出格式
+class TestOutputFormat(unittest.TestCase):
+    """对外所有文案都说「300 DPI 的图」——核心卖点，必须有断言盯着。
+
+    README、两篇小红书稿、知乎稿里都写了这句。哪天 rcParams 或 savefig
+    被人改掉，这里会先喊。
+    """
+
+    ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+    @staticmethod
+    def _dpi(path):
+        from PIL import Image          # matplotlib 的依赖，一定装得上
+        return Image.open(path).info.get('dpi')
+
+    def _render(self, fn, src, name):
+        out = os.path.join(tempfile.mkdtemp(), name)
+        fn(os.path.join(self.ROOT, 'examples', src), out)
+        return out
+
+    def test_heatmap_is_300_dpi(self):
+        from oplot.omics import heatmap
+        out = self._render(heatmap, 'expression.csv', 'heatmap.png')
+        dpi = self._dpi(out)
+        self.assertIsNotNone(dpi, 'PNG 里没有 DPI 信息')
+        self.assertAlmostEqual(float(dpi[0]), 300, delta=1.0)
+
+    def test_volcano_is_300_dpi(self):
+        from oplot.omics import volcano
+        out = self._render(volcano, 'deg.csv', 'volcano.png')
+        dpi = self._dpi(out)
+        self.assertAlmostEqual(float(dpi[0]), 300, delta=1.0)
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)
