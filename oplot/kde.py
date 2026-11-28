@@ -38,7 +38,8 @@ def load(path):
     return df[cols].astype(float).values
 
 
-def kde2d(pts, out='kde2d.png', n=220, bw=0.35):
+def kde_grid(pts, n=220, bw=0.35):
+    """二维核密度：返回 (xc, yc, ZZ)。ZZ 已归一化成概率密度（积分≈1）。"""
     from scipy import ndimage
 
     x, y = pts[:, 0], pts[:, 1]
@@ -55,7 +56,13 @@ def kde2d(pts, out='kde2d.png', n=220, bw=0.35):
     # 否则色条上的数就是"平滑后的点数"，换个样本量图就换了个颜色。
     ZZ = ZZ / (len(x) * dx * dy)
     # 密度现在是格心，坐标也要跟着挪半格
-    XX, YY = np.meshgrid(xi[:-1]+dx/2, yi[:-1]+dy/2)
+    return xi[:-1]+dx/2, yi[:-1]+dy/2, ZZ
+
+
+def kde2d(pts, out='kde2d.png', n=220, bw=0.35):
+    xc, yc, ZZ = kde_grid(pts, n, bw)
+    x, y = pts[:, 0], pts[:, 1]
+    XX, YY = np.meshgrid(xc, yc)
 
     fig, ax = plt.subplots(figsize=(3.4, 3.0))
     cf = ax.contourf(XX, YY, ZZ, levels=14, cmap=CMAP, alpha=.92)

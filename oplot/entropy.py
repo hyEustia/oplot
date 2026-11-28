@@ -33,6 +33,8 @@ def entropy_weight(X):
     k = 1.0 / np.log(n)
     E = -k * (P * np.log(P)).sum(axis=0)    # 信息熵
     d = 1 - E                                # 差异系数
+    if d.sum() <= 1e-15:
+        raise ValueError('所有指标都是常数，熵值法无解（每个指标都没有差异）')
     w = d / d.sum()
     return w, E, d
 

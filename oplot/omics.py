@@ -57,6 +57,30 @@ def heatmap(path, out='heatmap.png', top=40):
     print('→', out)
 
 
+def pick_label_idx(x, y, mask, n_label=8, x_frac=0.10, y_frac=0.06):
+    """在 mask 为真的点里挑 n_label 个互不压住的标注点，返回下标。
+
+    按 y 从大到小挑；只有「x、y 两个方向都太近」才算撞。
+    原来只看 |Δy| < 0.12*max(y) 且先截候选，三千行数据里最显著的
+    八个点全挤在 y≈5，削到只剩一个 —— 别再退回去。
+    """
+    cand = np.where(mask)[0]
+    if len(cand) == 0:
+        return []
+    cand = cand[np.argsort(-y[cand])]
+    xr = max(float(x.max() - x.min()), 1e-9)
+    yr = max(float(y.max() - y.min()), 1e-9)
+    kept = []
+    for i in cand:
+        if len(kept) >= n_label:
+            break
+        if any(abs(x[i]-x[k]) < x_frac*xr and abs(y[i]-y[k]) < y_frac*yr
+               for k in kept):
+            continue
+        kept.append(i)
+    return kept
+
+
 # ---------------- 火山图 ----------------
 def volcano(path, out='volcano.png', fc=1.0, p=0.05, n_label=8):
     df = pd.read_csv(path)
@@ -85,22 +109,8 @@ def volcano(path, out='volcano.png', fc=1.0, p=0.05, n_label=8):
     ax.set_ylabel('-log$_{10}$ P', fontsize=8)
 
     # 标注最显著的几个（只标显著的；竖直方向错开避免重叠）
-    cand = np.where(up | dn)[0]
-    cand = cand[np.argsort(-y[cand])]
-    # 去重只在「x、y 两个方向都太近」时才丢 —— 原来只看 y，
-    # 三千行数据里最显著的八个点全挤在 y≈5，会被削到只剩一个。
-    xr = max(float(lfc.max() - lfc.min()), 1e-9)
-    yr = max(float(y.max() - y.min()), 1e-9)
-    kept = []
-    for i in cand:
-        if len(kept) >= n_label:
-            break
-        xx, yy = lfc[i], y[i]
-        if any(abs(xx - kx) < 0.10 * xr and abs(yy - ky) < 0.06 * yr
-               for kx, ky in kept):
-            continue
-        kept.append((xx, yy))
-        ax.annotate(df.iloc[i, 0], (xx, yy), fontsize=5,
+    for i in pick_label_idx(lfc, y, up | dn, n_label):
+        ax.annotate(df.iloc[i, 0], (lfc[i], y[i]), fontsize=5,
                     xytext=(3, 2), textcoords='offset points',
                     arrowprops=dict(arrowstyle='-', lw=.35, color='#666'))
     # 图例放到轴外正上方横排 —— 放轴内会压住左上角的基因标注
