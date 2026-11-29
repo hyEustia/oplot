@@ -39,6 +39,17 @@ pip install -e .
 
 ---
 
+## 给 AI agent 用
+
+`skills/scientific-figures/` 是一个符合 [Agent Skills](https://agentskills.io) 规范的技能包。
+
+（把「什么样的图会被期刊退回来」这四条——分辨率、配色、字体、坐标轴——打包给 agent。它在出图时会自己检查，而不是生成完就交差。）
+
+（放进支持 Agent Skills 的客户端（Claude Code / Cursor / Codex 等）的技能目录即可。**也不要求装 oplot**——技能里写了没有 oplot 时直接用 matplotlib 的等价做法。）
+
+
+---
+
 ## 测
 
 ```bash
