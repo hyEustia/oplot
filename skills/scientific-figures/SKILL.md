@@ -2,7 +2,7 @@
 name: scientific-figures
 description: "Produce publication-ready figures from data files — heatmap, volcano, boxplot, KDE, PCA, ROC, violin, entropy-TOPSIS — at 300 DPI with colorblind-safe palettes, correct CJK fonts, and journal-style axes. Use when the user needs figures for a paper, thesis, or grant (投稿 / 论文插图 / SCI 图 / 审稿要求改图), or when they have a CSV/TSV/Excel table and need it turned into a figure that will actually pass review. Handles the four things reviewers reject: resolution, color, font, and axis clutter."
 license: MIT
-compatibility: Python 3.9+ with numpy, pandas, matplotlib, scipy. `oplot` on PATH (pip install oplot) or run as `python -m oplot.cli`. Fully offline — no network access required.
+compatibility: "Python 3.9+ with numpy, pandas, matplotlib, scipy. Install by cloning https://github.com/hyEustia/oplot and running `pip install -e .`, then `oplot` is on PATH; or run `python -m oplot.cli` from the clone. Do NOT `pip install oplot` — that name on PyPI belongs to an unrelated project (i2mint/oplot). Fully offline once installed."
 metadata:
   author: hyEustia
   version: "0.1.0"
@@ -31,6 +31,17 @@ Check all four, every time. This is the whole point of the skill.
    pointing inward, no chartjunk grid, no 3D, no drop shadows.
 
 ## Fast path: use oplot
+
+Install once (or reuse an existing clone):
+
+```bash
+git clone https://github.com/hyEustia/oplot.git
+cd oplot && pip install -e .
+```
+
+**Do not `pip install oplot`.** That PyPI name belongs to an unrelated older
+project (`i2mint/oplot`, last release 2022) — you would install the wrong tool and
+every command below would fail.
 
 ```bash
 oplot heatmap   data.csv out/     # heatmap

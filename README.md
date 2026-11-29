@@ -26,6 +26,9 @@ pip install -e .
 
 装完会多一条 `oplot` 命令。**不想装也行**——克隆下来直接用 `python -m oplot.cli`，两个入口完全等价。
 
+> **别 `pip install oplot`。** PyPI 上那个 `oplot`（i2mint/oplot，最后发布于 2022 年）是另一个项目。
+> 本项目还没发布到 PyPI —— 请按上面的 `git clone` + `pip install -e .` 安装。
+
 ---
 
 ## 一键看效果
