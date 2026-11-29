@@ -6,6 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "oplot"
 version = "0.1.0"
 description = "科研出图工具：热图/火山图/箱线图/核密度/熵值法 TOPSIS"
+authors = [{ name = "hyEustia" }]
 readme = "README.md"
 requires-python = ">=3.9"
 license = {text = "MIT"}
