@@ -4,6 +4,8 @@
 
 一条命令出一张能投稿的图（300 DPI PNG），不需要记 matplotlib 的细节。
 
+**完全本地。** 不出网、不上传、不要账号 —— 未发表的数据不必交给任何网页工具，图生成完就躺在你自己的硬盘里。
+
 ![showcase](showcase.png)
 
 （这张图不是手工拼的。改了绘图代码之后跑一遍 `./demo.sh out && python tools/make_showcase.py` 就不会过期 —— 以前它是手工做的，README 上挂了三天前的旧图。）
