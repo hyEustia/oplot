@@ -2,7 +2,7 @@
 name: scientific-figures
 description: "Produce publication-ready figures from data files — heatmap, volcano, boxplot, KDE, PCA, ROC, violin, entropy-TOPSIS — at 300 DPI with colorblind-safe palettes, correct CJK fonts, and journal-style axes. Use when the user needs figures for a paper, thesis, or grant (投稿 / 论文插图 / SCI 图 / 审稿要求改图), or when they have a CSV/TSV/Excel table and need it turned into a figure that will actually pass review. Handles the four things reviewers reject: resolution, color, font, and axis clutter."
 license: MIT
-compatibility: "Python 3.9+ with numpy, pandas, matplotlib, scipy. Install by cloning https://github.com/hyEustia/oplot and running `pip install -e .`, then `oplot` is on PATH; or run `python -m oplot.cli` from the clone. Do NOT `pip install oplot` — that name on PyPI belongs to an unrelated project (i2mint/oplot). Fully offline once installed."
+compatibility: "Python 3.10+ with numpy, pandas, matplotlib, scipy. Install by cloning https://github.com/hyEustia/oplot and running `pip install -e .`, then `oplot` is on PATH; or run `python -m oplot.cli` from the clone. Do NOT `pip install oplot` — that name on PyPI belongs to an unrelated project (i2mint/oplot). Fully offline once installed."
 metadata:
   author: hyEustia
   version: "0.1.0"

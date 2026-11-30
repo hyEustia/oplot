@@ -10,8 +10,9 @@ jobs:
   demo:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false          # 一个版本挂了，别把其他版本也联坐取消
       matrix:
-        python-version: ['3.9', '3.10', '3.12']
+        python-version: ['3.10', '3.12']
     steps:
       - uses: actions/checkout@v4
 
