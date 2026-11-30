@@ -113,3 +113,108 @@ def write_manifest(outdir, cmd, src, before, argv=None):
     with open(dest, "w", encoding="utf-8") as f:
         json.dump(manifest, f, ensure_ascii=False, indent=2)
     return dest
+
+
+def verify(manifest_path, workdir=None, reimplement=True):
+    """拿一份档案，重跑一遍，对哈希。
+
+    返回 (ok, report) —— report 是给人看的行列表。
+
+    注意：只在**同一套环境**（同一个 oplot 版本、同一批依赖版本）下才应该
+    逐字节相同。环境变了就可能在数学上等价、二进制上不同——所以报告里
+    会把版本差异单独指出来，不要一看到 ✗ 就以为图被改过。
+    """
+    import json
+    import subprocess
+    import tempfile
+
+    with open(manifest_path, encoding="utf-8") as f:
+        m = json.load(f)
+
+    report = []
+    ok = True
+
+    # ① 输入文件还在不在、有没有被改过
+    src = m.get("input", {}).get("path")
+    want = m.get("input", {}).get("sha256")
+    got = sha256_file(src) if src else None
+    if src is None:
+        report.append("✗ 档案里没记输入文件")
+        ok = False
+    elif got is None:
+        report.append(f"✗ 输入文件不在了：{src}")
+        ok = False
+    elif want != got:
+        report.append(f"✗ 输入文件被改过：{src}")
+        report.append(f"   档案里：{want[:16]}…  现在：{got[:16]}…")
+        ok = False
+    else:
+        report.append(f"✓ 输入文件未变：{os.path.basename(src)}  {got[:16]}…")
+
+    # ② 环境
+    here = dep_versions()
+    there = m.get("dependencies", {})
+    drift = [k for k in there if there.get(k) and here.get(k) and there[k] != here[k]]
+    if drift:
+        report.append("! 依赖版本不同（图可能在数学上等价、二进制上不同）：")
+        for k in drift:
+            report.append(f"   {k}: 档案 {there[k]} → 现在 {here[k]}")
+    else:
+        report.append("✓ 依赖版本一致")
+
+    cur_ver = None
+    try:
+        from . import __version__ as cur_ver
+    except Exception:
+        pass
+    if cur_ver and m.get("version") and cur_ver != m["version"]:
+        report.append(f"! oplot 版本不同：档案 {m['version']} → 现在 {cur_ver}")
+        ok = False
+
+    if not reimplement:
+        return ok, report
+
+    # ③ 重跑
+    tmp = workdir or tempfile.mkdtemp(prefix="oplot-verify-")
+    argv = m.get("argv") or []
+    if not argv:
+        report.append("✗ 档案里没记命令，没法重跑")
+        return False, report
+
+    # 把输出目录换成临时目录：argv 形如 [cmd, src, outdir]
+    replay = list(argv)
+    if len(replay) >= 3:
+        replay[2] = tmp
+    elif len(replay) == 2:
+        replay.append(tmp)
+
+    try:
+        r = subprocess.run(
+            [sys.executable, "-m", "oplot.cli"] + replay,
+            capture_output=True, text=True, timeout=180, cwd=os.getcwd(),
+        )
+    except Exception as e:
+        report.append(f"✗ 重跑失败：{type(e).__name__}: {e}")
+        return False, report
+
+    if r.returncode != 0:
+        report.append(f"✗ 重跑返回 {r.returncode}")
+        report.append((r.stderr or r.stdout or "").strip()[:300])
+        return False, report
+
+    # ④ 对哈希
+    for entry in m.get("outputs", []):
+        name = os.path.basename(entry["path"])
+        again = os.path.join(tmp, name)
+        got2 = sha256_file(again)
+        if got2 is None:
+            report.append(f"✗ 重跑没生成 {name}")
+            ok = False
+        elif got2 == entry["sha256"]:
+            report.append(f"✓ {name} 逐字节相同")
+        else:
+            report.append(f"✗ {name} 不一致")
+            report.append(f"   档案：{entry['sha256'][:16]}…  重跑：{got2[:16]}…")
+            ok = False
+
+    return ok, report

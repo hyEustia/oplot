@@ -21,8 +21,10 @@ from oplot._provenance import (        # noqa: E402
     dep_versions,
     sha256_file,
     snapshot,
+    verify,
     write_manifest,
 )
+from oplot.cli import main as cli_main   # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EXPR = os.path.join(REPO, "examples", "expression.csv")
@@ -140,6 +142,48 @@ class TestDeps(unittest.TestCase):
         deps = dep_versions()
         self.assertIn("matplotlib", deps)
         self.assertIsInstance(deps["matplotlib"], str)
+
+
+class TestVerify(unittest.TestCase):
+    """verify 是这套东西的意义所在：承诺必须能被检查，否则只是一张纸。"""
+
+    def _make(self, tmp):
+        """在 tmp 里跑一次 roc，返回档案路径。"""
+        import shutil
+        csv = os.path.join(tmp, "roc.csv")
+        shutil.copy(os.path.join(REPO, "examples", "roc.csv"), csv)
+        rc = cli_main(["roc", csv, os.path.join(tmp, "out")])
+        self.assertEqual(rc, 0)
+        return os.path.join(tmp, "out", "provenance-roc.json"), csv
+
+    def test_verify_passes_on_untouched_input(self):
+        """同样的输入、同样的环境，重跑必须逐字节相同——否则 oplot 就不算可复现。"""
+        with tempfile.TemporaryDirectory() as d:
+            manifest, _csv = self._make(d)
+            ok, report = verify(manifest, reimplement=True)
+            joined = "\n".join(report)
+            if not ok:
+                self.fail("verify 应该是通过的，报告：\n" + joined)
+            self.assertTrue(any("逐字节相同" in line for line in report))
+
+    def test_verify_catches_tampered_input(self):
+        """改了输入还想过关，是不行的。"""
+        with tempfile.TemporaryDirectory() as d:
+            manifest, csv = self._make(d)
+            with open(csv, "a") as f:
+                f.write("0,0.5\n")
+            ok, report = verify(manifest, reimplement=False)
+            self.assertFalse(ok)
+            self.assertTrue(any("输入文件被改过" in line for line in report))
+
+    def test_verify_detects_missing_input(self):
+        """输入被删了要说清楚，不能默默通过。"""
+        with tempfile.TemporaryDirectory() as d:
+            manifest, csv = self._make(d)
+            os.unlink(csv)
+            ok, report = verify(manifest, reimplement=False)
+            self.assertFalse(ok)
+            self.assertTrue(any("不在了" in line for line in report))
 
 
 if __name__ == "__main__":

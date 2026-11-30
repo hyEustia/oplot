@@ -16,6 +16,8 @@ def main(argv=None):
   roc       scores.csv         两列 y_true(0/1) 与 y_score
   violin    groups.csv         列名含 group 和 value
 
+  verify    provenance-x.json   重跑一遍，对哈希（证明这张图能重新算出来）
+
 例：
   oplot heatmap examples/expression.csv out/
   oplot kde     examples/points.csv      out/
@@ -30,6 +32,14 @@ def main(argv=None):
     outdir = argv[2] if len(argv) > 2 else 'out'
     if not src:
         print(f"{cmd}: 缺少输入文件"); return 1
+    if cmd == 'verify':
+        from ._provenance import verify
+        ok, lines = verify(src)
+        for line in lines:
+            print(line)
+        print("\n结论：" + ("✓ 这张图能用同样的输入重新生成。" if ok else "✗ 对不上——环境变了，或者图/档案被改过。"))
+        return 0 if ok else 1
+
     os.makedirs(outdir, exist_ok=True)
 
     # 拍个快照，跑完对比，就知道这次新产生了哪些文件
