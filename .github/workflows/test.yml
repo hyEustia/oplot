@@ -69,6 +69,29 @@ jobs:
           test -s out/scores.csv
           echo "✓ weights.csv / scores.csv"
 
+
+      # 可复现性档案：每张图旁边都该有一份，而且能被验证
+      - name: 检查 provenance 档案
+        run: |
+          set -e
+          n=0
+          for f in heatmap volcano boxplot kde pca roc violin entropy; do
+            p="out/provenance-$f.json"
+            if [ -f "$p" ] && [ -s "$p" ]; then
+              echo "✓ $p"
+              n=$((n+1))
+            else
+              echo "✗ 缺 $p"; exit 1
+            fi
+          done
+          [ "$n" -eq 8 ] || { echo "只有 $n 份档案，应该 8 份"; exit 1; }
+
+      # 验证必须真的能验：重跑一遍，逐字节对哈希
+      - name: oplot verify（证明图能重新算出来）
+        run: |
+          set -e
+          oplot verify out/provenance-heatmap.json
+
       - uses: actions/upload-artifact@v4
         with:
           name: figures-py${{ matrix.python-version }}

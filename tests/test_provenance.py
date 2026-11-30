@@ -176,6 +176,24 @@ class TestVerify(unittest.TestCase):
             self.assertFalse(ok)
             self.assertTrue(any("输入文件被改过" in line for line in report))
 
+    def test_verify_reports_missing_manifest_cleanly(self):
+        """档案不存在时要说人话，不能甩 traceback——CI 和人都靠这条信息。"""
+        ok, report = verify("/nonexistent/manifest.json", reimplement=False)
+        self.assertFalse(ok)
+        self.assertTrue(any("找不到档案" in line for line in report))
+
+    def test_verify_reports_bad_json_cleanly(self):
+        """档案被写坏了也要说清楚，而不是让 JSONDecodeError 冒出来。"""
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
+            f.write("not json at all")
+            bad = f.name
+        try:
+            ok, report = verify(bad, reimplement=False)
+            self.assertFalse(ok)
+            self.assertTrue(any("不是合法 JSON" in line for line in report))
+        finally:
+            os.unlink(bad)
+
     def test_verify_detects_missing_input(self):
         """输入被删了要说清楚，不能默默通过。"""
         with tempfile.TemporaryDirectory() as d:

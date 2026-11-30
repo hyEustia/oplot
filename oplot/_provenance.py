@@ -128,8 +128,15 @@ def verify(manifest_path, workdir=None, reimplement=True):
     import subprocess
     import tempfile
 
-    with open(manifest_path, encoding="utf-8") as f:
-        m = json.load(f)
+    if not os.path.exists(manifest_path):
+        return False, [f"✗ 找不到档案：{manifest_path}",
+                       "  （先跑一次命令生成它，例如 oplot heatmap data.csv out/）"]
+    try:
+        with open(manifest_path, encoding="utf-8") as f:
+            m = json.load(f)
+    except json.JSONDecodeError as e:
+        return False, [f"✗ 档案不是合法 JSON：{manifest_path}",
+                       f"  {e}"]
 
     report = []
     ok = True
