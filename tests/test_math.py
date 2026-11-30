@@ -351,5 +351,33 @@ class TestChineseFont(unittest.TestCase):
             f'CI 里装 fonts-noto-cjk 那一步可能没起作用。例如：{missing[:3]}')
 
 
+class TestStyle(unittest.TestCase):
+    """统一样式。
+
+    加这个是因为一个真 bug：CI 的 Python 3.10 job 上中文变方框，
+    3.12 上却是好的。原因是老版本 matplotlib 读不全 .ttc 里的各个字面，
+    而我们只列了 'Noto Sans CJK SC' 一个候选——认不出来就退回 DejaVu。
+    """
+
+    def test_cjk_candidates_cover_multiple_faces(self):
+        """候选里必须有多个 CJK 字面，不能只押一个。"""
+        from oplot._style import CJK_FONT_CANDIDATES as C
+        cjk = [n for n in C if "CJK" in n or "WenQuanYi" in n or "Hei" in n]
+        self.assertGreaterEqual(len(cjk), 4,
+                                f"中文字体候选太少，老版本 matplotlib 会认不出来：{cjk}")
+        self.assertIn("Noto Sans CJK SC", C)
+        # SC 认不出来时，至少还有别的 CJK 字面兜底
+        self.assertTrue(any(n != "Noto Sans CJK SC" and "CJK" in n for n in C))
+
+    def test_apply_sets_font_size_and_minus(self):
+        """负数别变成方框——这条是中文图最常见的坑之一。"""
+        from oplot._style import apply
+        apply(font_size=8)
+        self.assertEqual(matplotlib.rcParams["font.size"], 8)
+        self.assertFalse(matplotlib.rcParams["axes.unicode_minus"])
+        apply(font_size=9)
+        self.assertEqual(matplotlib.rcParams["font.size"], 9)
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

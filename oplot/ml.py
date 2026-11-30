@@ -17,16 +17,8 @@ try:
 except ImportError:        # 允许 python oplot/ml.py 这种直接跑
     from _io import read_table
 
-plt.rcParams.update({
-    'font.sans-serif': ['Noto Sans CJK SC', 'DejaVu Sans'],
-    'axes.unicode_minus': False,
-    'font.size': 9,
-    'axes.linewidth': 0.8,
-    'axes.spines.top': False,
-    'axes.spines.right': False,
-    'xtick.direction': 'in', 'ytick.direction': 'in',
-    'figure.dpi': 300,
-})
+from ._style import apply as _apply_style
+_apply_style(font_size=9)
 
 BLUE, ORANGE, GREEN, RED = '#0072B2', '#E69F00', '#009E73', '#D55E00'
 PALETTE = [BLUE, ORANGE, GREEN, RED, '#7B8B9A', '#CC79A7', '#56B4E9']

@@ -21,11 +21,8 @@ try:
 except ImportError:        # 允许 python oplot/entropy.py 这种直接跑
     from _io import read_table
 
-plt.rcParams.update({'font.sans-serif': ['Noto Sans CJK SC', 'Noto Sans CJK', 'DejaVu Sans'],
-                     'axes.unicode_minus': False, 'font.size': 9,
-                     'axes.spines.top': False, 'axes.spines.right': False,
-                     'axes.linewidth': 0.8, 'xtick.direction': 'in',
-                     'ytick.direction': 'in', 'figure.dpi': 300})
+from ._style import apply as _apply_style
+_apply_style(font_size=9)
 
 BLUE, ORANGE = '#0072B2', '#E69F00'
 

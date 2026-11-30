@@ -20,16 +20,8 @@ try:
 except ImportError:        # 允许 python oplot/omics.py 这种直接跑
     from _io import read_table
 
-plt.rcParams.update({
-    'font.sans-serif': ['Noto Sans CJK SC', 'DejaVu Sans'],
-    'axes.unicode_minus': False,
-    'font.size': 8,
-    'axes.linewidth': 0.8,
-    'axes.spines.top': False,
-    'axes.spines.right': False,
-    'xtick.direction': 'in', 'ytick.direction': 'in',
-    'figure.dpi': 300,
-})
+from ._style import apply as _apply_style
+_apply_style(font_size=8)
 
 BLUE, ORANGE, GREEN = '#0072B2', '#E69F00', '#009E73'
 RED = '#D55E00'
