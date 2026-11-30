@@ -32,6 +32,10 @@ def main(argv=None):
         print(f"{cmd}: 缺少输入文件"); return 1
     os.makedirs(outdir, exist_ok=True)
 
+    # 拍个快照，跑完对比，就知道这次新产生了哪些文件
+    from ._provenance import snapshot, write_manifest
+    before = snapshot(outdir)
+
     if cmd == 'heatmap':
         from .omics import heatmap
         heatmap(src, os.path.join(outdir, 'heatmap.png'))
@@ -58,6 +62,10 @@ def main(argv=None):
         run_violin(src, outdir)
     else:
         print(f"未知命令: {cmd}"); return 1
+
+    # 每张图都留一份「它是怎么来的」
+    manifest = write_manifest(outdir, cmd, src, before, argv=argv)
+    print(f"→ {manifest}")
     return 0
 
 if __name__ == '__main__':
