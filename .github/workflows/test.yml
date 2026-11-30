@@ -36,7 +36,20 @@ jobs:
 
       # 这条要是红了、报「中文字体没生效」，就是上面装字体那步没起作用
       - name: 单元测试（数学断言 + 中文字体）
-        run: python -m unittest discover -s tests -v
+        run: |
+          set +e
+          python -m unittest discover -s tests -v 2>&1 | tee /tmp/tests.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            # 把失败摘要打成 annotation —— 这样不用下载日志也能在页面上看到，
+            # 而且 API 不授权也能读到（本鱼就是靠这个查的）
+            grep -E '^(FAIL|ERROR):' /tmp/tests.log | head -10 | while read -r line; do
+              echo "::error title=unittest::${line}"
+            done
+            echo "----- 失败详情 -----"
+            grep -A 12 -E '^(FAIL|ERROR):' /tmp/tests.log | head -60
+          fi
+          exit $status
 
       - name: 跑全部示例
         run: ./demo.sh out
