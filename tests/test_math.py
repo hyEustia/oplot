@@ -379,5 +379,57 @@ class TestStyle(unittest.TestCase):
         self.assertEqual(matplotlib.rcParams["font.size"], 9)
 
 
+class TestKdeLabels(unittest.TestCase):
+    """KDE 的轴标签该用真实列名，不是 'X'/'Y'。
+
+    这是用真数据才发现的：数据里写着 bill_length_mm，图上却写着 X，
+    读者根本不知道这个轴是什么量。
+    """
+
+    def test_column_names_reads_header(self):
+        from oplot.kde import column_names
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        names = column_names(os.path.join(root, 'examples', 'real', 'penguins_kde.csv'))
+        self.assertEqual(names, ['bill_length_mm', 'body_mass_g'])
+
+    def test_kde2d_accepts_labels_and_falls_back(self):
+        from oplot.kde import kde2d
+        import numpy as np
+        pts = np.random.default_rng(0).normal(size=(60, 2))
+        with tempfile.TemporaryDirectory() as d:
+            # 给了标签
+            out1 = os.path.join(d, 'a.png')
+            kde2d(pts, out1, labels=['重量 (g)', '长度 (mm)'])
+            self.assertTrue(os.path.getsize(out1) > 0)
+            # 没给标签也要能跑（兼容旧调用）
+            out2 = os.path.join(d, 'b.png')
+            kde2d(pts, out2)
+            self.assertTrue(os.path.getsize(out2) > 0)
+
+
+class TestRealExamples(unittest.TestCase):
+    """真数据示例必须一直在，而且行数够。
+
+    合成的小表证明不了「真数据进来会怎样」——缺测、异常值、量纲差几百倍。
+    """
+
+    EXPECT = {
+        'penguins_mass.csv': 300,
+        'penguins_pca.csv': 300,
+        'penguins_kde.csv': 300,
+        'wdbc_roc.csv': 500,
+    }
+
+    def test_real_examples_present_and_large_enough(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        real = os.path.join(root, 'examples', 'real')
+        for name, least in self.EXPECT.items():
+            path = os.path.join(real, name)
+            self.assertTrue(os.path.exists(path), f'缺 {name}')
+            with open(path, encoding='utf-8') as f:
+                n = sum(1 for _ in f) - 1     # 减去表头
+            self.assertGreaterEqual(n, least, f'{name} 只有 {n} 行，至少该有 {least}')
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

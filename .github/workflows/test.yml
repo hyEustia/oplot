@@ -84,6 +84,20 @@ jobs:
           echo "✓ weights.csv / scores.csv"
 
 
+
+      # 真数据：合成小表证明不了「真数据进来会怎样」
+      - name: 跑真数据示例
+        run: |
+          set -e
+          ./demo_real.sh out_real
+          n=0
+          for f in boxplot violin pca kde2d roc; do
+            p="out_real/$f.png"
+            if [ -s "$p" ]; then echo "✓ $p ($(stat -c%s "$p") bytes)"; n=$((n+1)); else echo "✗ 缺 $p"; exit 1; fi
+          done
+          [ "$n" -eq 5 ] || { echo "只出了 $n 张，应该 5 张"; exit 1; }
+          ls out_real/provenance-*.json | wc -l
+
       # 可复现性档案：每张图旁边都该有一份，而且能被验证
       - name: 检查 provenance 档案
         run: |

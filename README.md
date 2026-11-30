@@ -104,6 +104,30 @@ oplot verify out/provenance-heatmap.json
 
 ---
 
+## 真数据
+
+`examples/` 下是合成的小表——干净、行数少，只能证明代码跑得通。
+
+`examples/real/` 不一样，**都是真数据**（有缺测、有异常值、量纲差几百倍）：
+
+```bash
+./demo_real.sh out_real/
+```
+
+| 数据 | 来源 | 图上能看到 |
+|---|---|---|
+| 三个物种的体重，342 只 | Palmer penguins（Gorman 2014, PLoS ONE，CC0） | 三组分布，Gentoo 明显最重 |
+| 四个形态测量 | 同上 | PCA 的 PC1 占 **68.8%** |
+| 喙长 × 体重 | 同上 | 二维密度出现两个峰 |
+| 良恶性 + 平均半径，569 例 | WDBC（UCI） | ROC 的 **AUC = 0.776** |
+
+（出处、许可、以及「从原始数据到这里做了哪些筛选」都写在 `examples/real/README.md`，转换脚本是 `tools/make_real_examples.py`。）
+
+（**为什么不直接扔原始 CSV 进仓库**：改过哪些列名、删了哪些缺测行、标签怎么映射——这些得能追。跟 oplot 自己写 provenance 是同一个道理。）
+
+
+---
+
 ## 测
 
 ```bash

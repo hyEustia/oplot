@@ -26,6 +26,16 @@ _apply_style(font_size=9)
 CMAP = LinearSegmentedColormap.from_list('bwo', ['#08306B', '#4292C6', '#FFFFFF', '#FDAE6B', '#A63603'])
 
 
+def column_names(path):
+    """取列名——图上该写真名字，不该写 X/Y。
+
+    （用了真数据才发现：真是有意义的列名，图上却写着 'X' 'Y'，
+    读者根本不知道这两个轴是什么量。）
+    """
+    df = read_table(path)
+    return [str(c) for c in df.columns]
+
+
 def load(path):
     df = read_table(path)
     ncol = df.shape[1]
@@ -56,7 +66,7 @@ def kde_grid(pts, n=220, bw=0.35):
     return xi[:-1]+dx/2, yi[:-1]+dy/2, ZZ
 
 
-def kde2d(pts, out='kde2d.png', n=220, bw=0.35):
+def kde2d(pts, out='kde2d.png', n=220, bw=0.35, labels=None):
     xc, yc, ZZ = kde_grid(pts, n, bw)
     x, y = pts[:, 0], pts[:, 1]
     XX, YY = np.meshgrid(xc, yc)
@@ -68,8 +78,9 @@ def kde2d(pts, out='kde2d.png', n=220, bw=0.35):
     lv = np.linspace(ZZ.max()*0.05, ZZ.max()*0.90, 8)
     ax.contour(XX, YY, ZZ, levels=lv, colors='white', linewidths=.45, alpha=.85)
     ax.scatter(x, y, s=5, c='black', alpha=.35, linewidths=0)
-    ax.set_xlabel('X', fontsize=9)
-    ax.set_ylabel('Y', fontsize=9)
+    xlab, ylab = (labels or ('X', 'Y'))[:2]
+    ax.set_xlabel(xlab, fontsize=9)
+    ax.set_ylabel(ylab, fontsize=9)
     cb = fig.colorbar(cf, ax=ax, fraction=.046, pad=.03)
     cb.set_label('Density', fontsize=8)
     cb.ax.tick_params(labelsize=7)
@@ -134,7 +145,8 @@ def run(path, outdir='out'):
     import os
     os.makedirs(outdir, exist_ok=True)
     P = load(path)
-    kde2d(P[:, :2], os.path.join(outdir, 'kde2d.png'))
+    names = column_names(path)
+    kde2d(P[:, :2], os.path.join(outdir, 'kde2d.png'), labels=names[:2])
     if P.shape[1] >= 3:
         kde3d(P, os.path.join(outdir, 'kde3d.png'))
 
@@ -142,6 +154,6 @@ def run(path, outdir='out'):
 if __name__ == '__main__':
     path = sys.argv[1] if len(sys.argv) > 1 else 'demo_kde.csv'
     P = load(path)
-    kde2d(P[:, :2])
+    kde2d(P[:, :2], labels=column_names(path)[:2])
     if P.shape[1] >= 3:
         kde3d(P)
