@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "oplot"
 version = "0.1.0"
-description = "科研出图工具：热图/火山图/箱线图/核密度/熵值法 TOPSIS"
+description = "科研出图工具：热图/火山图/箱线图/核密度/熵值法 TOPSIS/PCA/ROC/小提琴"
 authors = [{ name = "hyEustia" }]
 readme = "README.md"
 requires-python = ">=3.10"
@@ -17,9 +17,24 @@ dependencies = [
     "scipy>=1.7",
     "scikit-image>=0.19",
 ]
+keywords = ["plotting", "scientific-figures", "bioinformatics", "matplotlib", "publication"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.12",
+    "License :: OSI Approved :: MIT License",
+    "Topic :: Scientific/Engineering :: Visualization",
+    "Intended Audience :: Science/Research",
+]
 
 [project.scripts]
 oplot = "oplot.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/hyEustia/oplot"
+Repository = "https://github.com/hyEustia/oplot"
+Issues = "https://github.com/hyEustia/oplot/issues"
+Changelog = "https://github.com/hyEustia/oplot/releases"
 
 [tool.setuptools]
 packages = ["oplot"]
