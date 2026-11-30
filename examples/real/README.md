@@ -11,7 +11,7 @@
 | 文件 | 内容 | 用来演示 |
 |---|---|---|
 | `penguins_mass.csv` | 三个物种的体重（g），342 只 | `boxplot` / `violin` |
-| `penguins_pca.csv` | 四个形态测量：喙长、喙深、翼长、体重 | `pca` |
+| `penguins_pca.csv` | 物种 + 四个形态测量 | `pca`（按物种着色） |
 | `penguins_kde.csv` | 喙长 × 体重，二维分布 | `kde` |
 | `wdbc_roc.csv` | 乳腺细针穿刺：良恶性 + 平均半径 | `roc` |
 
@@ -62,6 +62,8 @@ python tools/make_real_examples.py --check  # 只校验，不联网
 
 **penguins_pca.csv**
 - 四个特征**全部非缺测**的行才留（缺失的行整行丢掉，不做插补）
+- **`species` 这一列要留着**：`pca()` 会自动把非数值列当分组，按组分色并出图例。
+  （第一版把它丢了，图上两团分不出是哪个物种。）
 
 **penguins_kde.csv**
 - 两个维度都非缺测的行

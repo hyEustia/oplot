@@ -70,9 +70,11 @@ def build():
 
     # ② 四个形态测量 → PCA
     feats = ["bill_length_mm", "bill_depth_mm", "flipper_length_mm", "body_mass_g"]
-    data = [[num(r[k]) for k in feats] for r in rows
+    # species 要留着：pca() 会自动把非数值列当分组、按组分色并出图例。
+    # 之前本鱼把它丢了，图上两团分不出是哪个物种——那是数据的问题，不是代码的。
+    data = [[r["species"]] + [num(r[k]) for k in feats] for r in rows
             if all(num(r[k]) is not None for k in feats)]
-    write_csv("penguins_pca.csv", feats, data)
+    write_csv("penguins_pca.csv", ["species"] + feats, data)
 
     # ③ 喙长 × 体重 → 二维 KDE
     data = [[a, b] for r in rows
