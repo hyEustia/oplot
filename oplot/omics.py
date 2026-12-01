@@ -120,7 +120,7 @@ def volcano(path, out='volcano.png', fc=1.0, p=0.05, n_label=8):
     dn = (lfc <= -fc) & (pv <= p)
     ns = ~(up | dn)
 
-    fig, ax = plt.subplots(figsize=(3.4, 3.0))
+    fig, ax = plt.subplots(figsize=(3.7, 3.25))
     ax.scatter(lfc[ns], y[ns], s=7, c='#C8CDD3', linewidths=0, alpha=.75)
     ax.scatter(lfc[dn], y[dn], s=8, c=BLUE, linewidths=0, alpha=.9)
     ax.scatter(lfc[up], y[up], s=8, c=RED, linewidths=0, alpha=.9)
@@ -158,7 +158,7 @@ def boxplot(path, out='boxplot.png', jitter=True):
     groups = list(pd.unique(df[g_col]))
     data = [df.loc[df[g_col] == g, v_col].astype(float).values for g in groups]
 
-    fig, ax = plt.subplots(figsize=(2.8, 2.6))
+    fig, ax = plt.subplots(figsize=(3.6, 3.3))
     bp = ax.boxplot(data, patch_artist=True, widths=.55,
                     medianprops=dict(color='black', lw=1.0),
                     flierprops=dict(marker='', linestyle='none'))

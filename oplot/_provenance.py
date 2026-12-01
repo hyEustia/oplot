@@ -225,3 +225,37 @@ def verify(manifest_path, workdir=None, reimplement=True):
             ok = False
 
     return ok, report
+
+
+def png_size(path):
+    """读 PNG 的像素尺寸和 DPI。返回 (宽, 高, dpi 或 None)。
+
+    用途：确认图印出来够不够大。期刊一般要单栏 ≥8.5 cm，
+    所以「300 DPI」这句话单独没用——得看**印出来多宽**。
+    """
+    import struct
+    with open(path, "rb") as f:
+        head = f.read(1 << 18)
+    w = h = dpi = None
+    p = 8
+    while p + 8 <= len(head):
+        length = struct.unpack(">I", head[p:p + 4])[0]
+        ctype = head[p + 4:p + 8].decode("latin1")
+        if ctype == "IHDR":
+            w, h = struct.unpack(">II", head[p + 8:p + 16])
+        elif ctype == "pHYs" and length >= 9:
+            xppu = struct.unpack(">I", head[p + 8:p + 12])[0]
+            if head[p + 16] == 1 and xppu:
+                dpi = xppu * 0.0254
+        elif ctype in ("IDAT", "IEND"):
+            break
+        p += 12 + length
+    return w, h, dpi
+
+
+def print_width_cm(path, fallback_dpi=300):
+    """这张图按 300 DPI 印出来有多宽（cm）。没记 DPI 就按 300 算。"""
+    w, _h, dpi = png_size(path)
+    if not w:
+        return None
+    return w / (dpi or fallback_dpi) * 2.54

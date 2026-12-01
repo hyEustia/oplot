@@ -55,7 +55,7 @@ def pca(path, out='pca.png', group_col=None):
     var = (S ** 2) / (S ** 2).sum() * 100
     pc = U[:, :2] * S[:2]
 
-    fig, ax = plt.subplots(figsize=(3.4, 3.0))
+    fig, ax = plt.subplots(figsize=(3.6, 3.2))
     if groups is None:
         ax.scatter(pc[:, 0], pc[:, 1], s=22, c=BLUE, alpha=.75,
                    edgecolor='white', linewidth=.5)
@@ -99,7 +99,7 @@ def roc(path, out='roc.png', label_col='y_true', score_col='y_score'):
     _trap = getattr(np, 'trapezoid', None) or getattr(np, 'trapz', None)
     auc = _trap(tpr, fpr)
 
-    fig, ax = plt.subplots(figsize=(3.0, 3.0))
+    fig, ax = plt.subplots(figsize=(3.6, 3.6))
     ax.plot(fpr, tpr, color=BLUE, lw=1.6, label=f'AUC = {auc:.3f}')
     ax.plot([0, 1], [0, 1], '--', color='#999999', lw=.8)
     ax.set_xlim(-0.02, 1.02); ax.set_ylim(-0.02, 1.02)
@@ -122,7 +122,7 @@ def violin(path, out='violin.png', group_col='group', value_col='value'):
     groups = list(pd.unique(df[group_col].astype(str)))
     data = [df.loc[df[group_col].astype(str) == g, value_col].dropna().values for g in groups]
 
-    fig, ax = plt.subplots(figsize=(3.2, 2.8))
+    fig, ax = plt.subplots(figsize=(3.6, 3.15))
     parts = ax.violinplot(data, showmeans=False, showmedians=True, widths=.75)
     for i, pc in enumerate(parts['bodies']):
         pc.set_facecolor(PALETTE[i % len(PALETTE)])

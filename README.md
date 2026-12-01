@@ -128,6 +128,35 @@ oplot verify out/provenance-heatmap.json
 
 ---
 
+## 尺寸：默认就够单栏
+
+（**八种图印出来都在 8.97 cm 以上**，单栏标准是 8.5 cm。）
+
+（这条是量出来的，不是拍脑袋：2026-12-01 本鱼量了全部八张，**五张不到 8.5 cm**——boxplot 只有 6.93 cm，roc 7.48 cm。原因是 figsize 偏小，`bbox_inches='tight'` 一裁就掉下去了。）
+
+（现在这条有断言守着：`tests/test_provenance.py::TestPrintSize`。**谁把图改小了，CI 会红。**）
+
+（自己检查任何一张图：）
+
+```bash
+python -c "from oplot._provenance import print_width_cm; print(f'{print_width_cm(\"out/roc.png\"):.2f} cm')"
+```
+
+---
+
+## 图检查（浏览器里跑，图不上传）
+
+`tools/figcheck.html` —— **单文件网页**，拖一张图进去，它告诉你：
+
+（尺寸、DPI、按 300 DPI 印出来多宽、配色在色盲眼里会不会糊成一片。）
+
+（**没有服务器，没有任何网络请求**，所有计算都在浏览器里。图不会离开你的电脑。）
+
+（这个工具是反过来验 oplot 的——本鱼就是用它量出「五张图不到 8.5 cm」的。）
+
+
+---
+
 ## 测
 
 ```bash

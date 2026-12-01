@@ -206,3 +206,50 @@ class TestVerify(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestPrintSize(unittest.TestCase):
+    """图印出来够不够大。
+
+    这条是 2026-12-01 补的：本鱼量了八张图，**五张不到单栏的 8.5 cm**
+    （boxplot 只有 6.9 cm）。「300 DPI」这句话单独没有意义——还得看印多大。
+
+    根因是 figsize 偏小：3.4 英寸的图被 bbox_inches='tight' 一裁，
+    就掉到 8.4 cm 了。
+    """
+
+    def _make(self, tmp, kind, src):
+        import shutil
+        csv = os.path.join(tmp, os.path.basename(src))
+        shutil.copy(os.path.join(REPO, "examples", src), csv)
+        out = os.path.join(tmp, "out_" + kind)
+        rc = cli_main([kind, csv, out])
+        self.assertEqual(rc, 0, f"{kind} 跑失败")
+        return os.path.join(out, f"{kind}.png")
+
+    def test_figures_are_at_least_single_column(self):
+        """八种图里挑几个原来不达标的，现在都得 ≥8.5 cm。"""
+        from oplot._provenance import print_width_cm, png_size
+        cases = [
+            ("boxplot", "expression.csv"),   # 原来是 6.93 cm
+            ("roc",     "roc.csv"),          # 原来是 7.48 cm
+            ("pca",     "pca.csv"),          # 原来是 8.45 cm
+        ]
+        with tempfile.TemporaryDirectory() as d:
+            for kind, src in cases:
+                path = self._make(d, kind, "real/../" + src)
+                cm = print_width_cm(path)
+                self.assertIsNotNone(cm, f"{kind} 读不出尺寸")
+                self.assertGreaterEqual(
+                    cm, 8.5,
+                    f"{kind}.png 只有 {cm:.2f} cm 宽，低于单栏标准 8.5 cm")
+
+    def test_png_has_dpi_recorded(self):
+        """图里必须记着 DPI——不然投稿时对方不知道该怎么放大。"""
+        from oplot._provenance import png_size
+        with tempfile.TemporaryDirectory() as d:
+            path = self._make(d, "roc", "real/../roc.csv")
+            w, h, dpi = png_size(path)
+            self.assertTrue(w and h)
+            self.assertIsNotNone(dpi, "PNG 里没有 pHYs（DPI）")
+            self.assertAlmostEqual(dpi, 300, delta=1)

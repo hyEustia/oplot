@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>图检查 · 这张图能不能投稿</title>
+<style>
+  :root{
+    --ink:#1a1a1a; --muted:#6b6b6b; --line:#e2e2e2; --bg:#fafafa;
+    --ok:#0f766e; --warn:#b45309; --bad:#b91c1c; --accent:#1d4ed8;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font:15px/1.65 -apple-system,"Segoe UI","Noto Sans CJK SC","Microsoft YaHei",sans-serif;
+  }
+  main{max-width:760px;margin:0 auto;padding:40px 20px 80px}
+  h1{font-size:26px;margin:0 0 6px;letter-spacing:-.3px}
+  .sub{color:var(--muted);margin:0 0 28px;font-size:14px}
+  .drop{
+    display:block;
+    border:2px dashed var(--line); border-radius:14px; background:#fff;
+    padding:44px 20px; text-align:center; cursor:pointer;
+    transition:.15s border-color,.15s background;
+  }
+  .drop:hover,.drop.over{border-color:var(--accent);background:#f5f8ff}
+  .drop strong{display:block;font-size:16px;margin-bottom:4px}
+  .drop span{color:var(--muted);font-size:13px}
+  #file{display:none}
+  .privacy{margin:14px 0 0;font-size:13px;color:var(--muted)}
+  .privacy b{color:var(--ok)}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px 24px;margin-top:22px}
+  .card h2{font-size:15px;margin:0 0 14px;letter-spacing:.02em;text-transform:none}
+  .row{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-bottom:1px solid #f2f2f2}
+  .row:last-child{border-bottom:0}
+  .k{color:var(--muted);flex:0 0 auto}
+  .v{font-variant-numeric:tabular-nums;text-align:right;font-weight:600}
+  .v small{font-weight:400;color:var(--muted)}
+  .status{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:99px;margin-left:8px;vertical-align:1px}
+  .s-ok{background:#e6f5f2;color:var(--ok)}
+  .s-warn{background:#fdf1e0;color:var(--warn)}
+  .s-bad{background:#fdeaea;color:var(--bad)}
+  .s-na{background:#f0f0f0;color:var(--muted)}
+  .sw{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 0}
+  .chip{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);
+        border:1px solid var(--line);border-radius:99px;padding:4px 10px 4px 5px;background:#fff}
+  .dot{width:16px;height:16px;border-radius:5px;border:1px solid rgba(0,0,0,.12)}
+  canvas{max-width:100%;border:1px solid var(--line);border-radius:10px;background:
+    repeating-conic-gradient(#f0f0f0 0% 25%, #fff 0% 50%) 50%/16px 16px;margin-top:6px}
+  .note{font-size:13px;color:var(--muted);margin:10px 0 0}
+  .note code{background:#f3f3f3;padding:1px 5px;border-radius:4px;font-size:12px}
+  ul.todo{margin:8px 0 0;padding-left:20px;font-size:14px}
+  ul.todo li{margin:5px 0}
+  .hidden{display:none}
+  footer{margin-top:40px;font-size:12px;color:var(--muted);text-align:center}
+  a{color:var(--accent)}
+</style>
+</head>
+<body>
+<main>
+  <h1>图检查</h1>
+  <p class="sub">这张图能不能投稿？拖进来看看。<span style="color:var(--muted)">（尺寸 · DPI · 印多大 · 配色在色盲眼里会不会糊）</span></p>
+
+  <label class="drop" id="drop">
+    <input type="file" id="file" accept="image/png,image/jpeg">
+    <strong>把图拖到这里，或者点一下选文件</strong>
+    <span>PNG / JPG</span>
+  </label>
+  <p class="privacy"><b>图不会离开你的电脑。</b>这个页面没有服务器，也没有任何网络请求——所有计算都在你的浏览器里完成。</p>
+
+  <div id="out"></div>
+
+  <footer>
+    由一条鱼做的。<a href="https://github.com/hyEustia/oplot">oplot</a> 是配套的出图工具。
+  </footer>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  const out = document.getElementById("out");
+  const drop = document.getElementById("drop");
+  const input = document.getElementById("file");
+
+  // ---------- 读 DPI：PNG 的 pHYs / JPEG 的 JFIF ----------
+  async function readDpi(file) {
+    const buf = new Uint8Array(await file.arrayBuffer());
+    const isPng = buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4E && buf[3] === 0x47;
+    if (isPng) {
+      let p = 8;
+      while (p + 8 <= buf.length) {
+        const len = (buf[p] << 24 | buf[p+1] << 16 | buf[p+2] << 8 | buf[p+3]) >>> 0;
+        const type = String.fromCharCode(buf[p+4], buf[p+5], buf[p+6], buf[p+7]);
+        if (type === "pHYs" && len >= 9) {
+          const xppu = (buf[p+8] << 24 | buf[p+9] << 16 | buf[p+10] << 8 | buf[p+11]) >>> 0;
+          const unit = buf[p+16];
+          if (unit === 1 && xppu > 0) return { dpi: xppu * 0.0254, source: "PNG pHYs" };
+        }
+        if (type === "IDAT" || type === "IEND") break;
+        p += 12 + len;
+      }
+      return { dpi: null, source: "PNG 里没有记 DPI" };
+    }
+    // JPEG：找 APP0 JFIF
+    if (buf[0] === 0xFF && buf[1] === 0xD8) {
+      let p = 2;
+      while (p + 4 < buf.length) {
+        if (buf[p] !== 0xFF) { p++; continue; }
+        const marker = buf[p+1];
+        const len = (buf[p+2] << 8) | buf[p+3];
+        if (marker === 0xE0 && buf[p+4] === 0x4A && buf[p+5] === 0x46 && buf[p+6] === 0x49) {
+          const unit = buf[p+11];
+          const xd = (buf[p+12] << 8) | buf[p+13];
+          if (unit === 1 && xd > 0) return { dpi: xd, source: "JPEG JFIF" };
+          if (unit === 2 && xd > 0) return { dpi: xd * 2.54, source: "JPEG JFIF（dpcm 换算）" };
+          return { dpi: null, source: "JPEG 里没记 DPI（unit=0）" };
+        }
+        if (marker === 0xDA) break;
+        p += 2 + len;
+      }
+      return { dpi: null, source: "JPEG 里没找到 DPI" };
+    }
+    return { dpi: null, source: "读不出 DPI" };
+  }
+
+  // ---------- 颜色 ----------
+  function srgbToLinear(c) { return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+  function linearToSrgb(c) {
+    c = Math.max(0, Math.min(1, c));
+    return c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
+  }
+  // Machado 2009，severity 1.0，作用于线性 RGB
+  const CVD = {
+    "红色盲 protanopia": [[0.152286,1.052583,-0.204868],[0.114503,0.786281,0.099216],[-0.003882,-0.048116,1.051998]],
+    "绿色盲 deuteranopia": [[0.367322,0.860646,-0.227968],[0.280085,0.672501,0.047413],[-0.011820,0.042940,0.968881]],
+  };
+  function simulate(rgb, M) {
+    const r = srgbToLinear(rgb[0] / 255), g = srgbToLinear(rgb[1] / 255), b = srgbToLinear(rgb[2] / 255);
+    const o = [
+      M[0][0]*r + M[0][1]*g + M[0][2]*b,
+      M[1][0]*r + M[1][1]*g + M[1][2]*b,
+      M[2][0]*r + M[2][1]*g + M[2][2]*b,
+    ];
+    return o.map(v => Math.round(linearToSrgb(v) * 255));
+  }
+  function toLab(rgb) {
+    let r = srgbToLinear(rgb[0]/255), g = srgbToLinear(rgb[1]/255), b = srgbToLinear(rgb[2]/255);
+    let x = (r*0.4124564 + g*0.3575761 + b*0.1804375) / 0.95047;
+    let y = (r*0.2126729 + g*0.7151522 + b*0.0721750);
+    let z = (r*0.0193339 + g*0.1191920 + b*0.9503041) / 1.08883;
+    const f = t => t > 0.008856 ? Math.cbrt(t) : (7.787*t + 16/116);
+    const fx = f(x), fy = f(y), fz = f(z);
+    return [116*fy - 16, 500*(fx - fy), 200*(fy - fz)];
+  }
+  function deltaE(a, b) {
+    const p = toLab(a), q = toLab(b);
+    return Math.hypot(p[0]-q[0], p[1]-q[1], p[2]-q[2]);
+  }
+  function hex(rgb) {
+    return "#" + rgb.map(v => v.toString(16).padStart(2, "0")).join("");
+  }
+  // 取主要颜色：量化到 4bit/通道，跳近白/近透明
+  function topColors(imgData, n) {
+    const d = imgData.data, counts = new Map();
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i+3] < 200) continue;
+      const r = d[i], g = d[i+1], b = d[i+2];
+      if (r > 245 && g > 245 && b > 245) continue;   // 背景白
+      const k = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+      const e = counts.get(k);
+      if (e) { e.s += 1; } else { counts.set(k, { s: 1, r, g, b }); }
+    }
+    return [...counts.values()].sort((a, b) => b.s - a.s).slice(0, n || 6);
+  }
+
+  // ---------- 主流程 ----------
+  async function check(file) {
+    out.innerHTML = "";
+    const { dpi, source } = await readDpi(file);
+
+    const bmp = await createImageBitmap(file);
+    const W = bmp.width, H = bmp.height;
+
+    const cv = document.createElement("canvas");
+    cv.width = Math.min(W, 520); cv.height = Math.round(cv.width * H / W);
+    cv.getContext("2d").drawImage(bmp, 0, 0, cv.width, cv.height);
+    const data = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height);
+
+    // ---- 尺寸 / DPI ----
+    const at300 = w => (W / 300 * 2.54);
+    const needsFor = cm => Math.round(cm / 2.54 * 300);
+    const single = needsFor(8.5), double = needsFor(17.5);
+
+    let dpiStatus = "s-na", dpiText = "没记录";
+    if (dpi) {
+      dpiStatus = dpi >= 300 ? "s-ok" : (dpi >= 150 ? "s-warn" : "s-bad");
+      dpiText = `${dpi.toFixed(0)} DPI`;
+    }
+    const sizeStatus = W >= double ? "s-ok" : (W >= single ? "s-warn" : "s-bad");
+    const sizeHint = W >= double ? "够双栏（17.5 cm @300）"
+                   : (W >= single ? "只够单栏（8.5 cm @300）" : "连单栏都不够");
+
+    // ---- 颜色 ----
+    const tops = topColors(data, 6);
+    const total = tops.reduce((s, c) => s + c.s, 0) || 1;
+    const palette = tops.filter(c => c.s / total > 0.02);
+
+    // 饱和度：用来区分「彩色」和「灰/黑」
+    const sat = c => {
+      const mx = Math.max(c.r, c.g, c.b), mn = Math.min(c.r, c.g, c.b);
+      return mx === 0 ? 0 : (mx - mn) / mx;
+    };
+    // 彩色的那一部分才是「用颜色编码信息」的，黑白灰是轴、文字、背景
+    const chromatic = palette.filter(c => sat(c) > 0.15 && (c.r + c.g + c.b) > 90);
+
+    let worst = null;
+    const pairs = [];
+    for (const M of Object.keys(CVD)) {
+      for (let i = 0; i < chromatic.length; i++) {
+        for (let j = i + 1; j < chromatic.length; j++) {
+          const a = chromatic[i], b = chromatic[j];
+          const d0 = deltaE([a.r,a.g,a.b], [b.r,b.g,b.b]);
+          if (d0 < 12) continue;                       // 本来就分不开的，不算色盲问题
+          const da = deltaE(simulate([a.r,a.g,a.b], CVD[M]), simulate([b.r,b.g,b.b], CVD[M]));
+          pairs.push({ M, a, b, d0, da });
+          if (!worst || da < worst.da) worst = { M, a, b, d0, da };
+        }
+      }
+    }
+    // 彩色 vs 中性色：可能是问题，也可能没事（比如散点画在自己的箱子上），单独提示不算危险
+    let neutralClash = null;
+    for (const M of Object.keys(CVD)) {
+      for (const a of chromatic) {
+        for (const b of palette) {
+          if (sat(b) > 0.15) continue;
+          const d0 = deltaE([a.r,a.g,a.b], [b.r,b.g,b.b]);
+          if (d0 < 12) continue;
+          const da = deltaE(simulate([a.r,a.g,a.b], CVD[M]), simulate([b.r,b.g,b.b], CVD[M]));
+          if (da < 10 && (!neutralClash || da < neutralClash.da)) neutralClash = { M, a, b, d0, da };
+        }
+      }
+    }
+    let colorStatus = "s-ok", colorText = "主要颜色在色盲眼里仍可分辨";
+    if (!chromatic.length) { colorStatus = "s-na"; colorText = "这张图里没提取到明显的彩色编码"; }
+    else if (worst && worst.da < 8) { colorStatus = "s-bad"; colorText = "有两种主要颜色在色盲眼里几乎重合"; }
+    else if (worst && worst.da < 18) { colorStatus = "s-warn"; colorText = "有两种主要颜色在色盲眼里偏接近"; }
+    else if (neutralClash) { colorStatus = "s-warn"; colorText = "彩色与灰色在色盲眼里接近（看情况，未必是问题）"; }
+    else { colorStatus = "s-ok"; colorText = "主要颜色在色盲眼里仍可分辨"; }
+
+    // ---- 渲染 ----
+    const el = (t, cls, html) => { const n = document.createElement(t); if (cls) n.className = cls; if (html != null) n.innerHTML = html; return n; };
+
+    const card1 = el("div", "card");
+    card1.appendChild(el("h2", null, "尺寸与分辨率"));
+    const rows = [
+      ["像素", `${W} × ${H}`],
+      [`DPI <span class="status ${dpiStatus}">${dpi ? "" : "缺"}</span>`, `${dpiText} <small>（${source}）</small>`],
+      [`按 300 DPI 印 <span class="status ${sizeStatus}">${sizeStatus === "s-ok" ? "够" : "偏小"}</span>`, `${at300().toFixed(1)} cm 宽 <small>· ${sizeHint}</small>`],
+      ["要做双栏图，至少需要", `${double} px 宽（17.5 cm）`],
+    ];
+    rows.forEach(([k, v]) => {
+      const r = el("div", "row");
+      r.appendChild(el("div", "k", k));
+      r.appendChild(el("div", "v", v));
+      card1.appendChild(r);
+    });
+    card1.appendChild(el("p", "note", `期刊普遍要求 <code>≥300 DPI</code>，且按最终印刷尺寸出图。把 96 DPI 的图「改成 300 DPI」只是改了个标签，像素还是那么多。`));
+    out.appendChild(card1);
+
+    const card2 = el("div", "card");
+    card2.appendChild(el("h2", null, "配色"));
+    const rowC = el("div", "row");
+    rowC.appendChild(el("div", "k", `主要颜色 <span class="status ${colorStatus}">${colorStatus === "s-ok" ? "可以" : (colorStatus === "s-bad" ? "危险" : "注意")}</span>`));
+    card2.appendChild(rowC);
+    card2.appendChild(el("p", "note", colorText));
+
+    if (palette.length) {
+      const sim = el("div", "sw");
+      palette.forEach(c => {
+        const chip = el("div", "chip");
+        const d = el("span", "dot"); d.style.background = `rgb(${c.r},${c.g},${c.b})`;
+        chip.appendChild(d);
+        chip.appendChild(document.createTextNode(hex([c.r, c.g, c.b])));
+        sim.appendChild(chip);
+      });
+      card2.appendChild(sim);
+
+      ["绿色盲 deuteranopia", "红色盲 protanopia"].forEach(M => {
+        card2.appendChild(el("p", "note", "模拟 " + M));
+        const s2 = el("div", "sw");
+        palette.forEach(c => {
+          const o = simulate([c.r, c.g, c.b], CVD[M]);
+          const chip = el("div", "chip");
+          const d = el("span", "dot"); d.style.background = `rgb(${o[0]},${o[1]},${o[2]})`;
+          chip.appendChild(d);
+          chip.appendChild(document.createTextNode(hex(o)));
+          s2.appendChild(chip);
+        });
+        card2.appendChild(s2);
+      });
+
+      if (worst) {
+        card2.appendChild(el("p", "note",
+          `最接近的一对彩色：<code>${hex([worst.a.r, worst.a.g, worst.a.b])}</code> 与 ` +
+          `<code>${hex([worst.b.r, worst.b.g, worst.b.b])}</code>，` +
+          `在 ${worst.M} 下 ΔE ≈ <b>${worst.da.toFixed(1)}</b>` +
+          `（原来 ${worst.d0.toFixed(1)}）。<br>经验上 ΔE &lt; 10 基本就是一片糊，&lt; 20 要当心。`));
+      }
+      if (neutralClash) {
+        card2.appendChild(el("p", "note",
+          `另外：彩色 <code>${hex([neutralClash.a.r, neutralClash.a.g, neutralClash.a.b])}</code> ` +
+          `与灰色 <code>${hex([neutralClash.b.r, neutralClash.b.g, neutralClash.b.b])}</code> ` +
+          `在 ${neutralClash.M} 下 ΔE ≈ ${neutralClash.da.toFixed(1)}。` +
+          `<br><b>这个未必是问题</b>——如果灰点本来就画在自己的箱子/线上，不需要跟它区分，那无所谓。`));
+      }
+    }
+    out.appendChild(card2);
+
+    const cvCard = el("div", "card");
+    cvCard.appendChild(el("h2", null, "图"));
+    cv.appendChild(cv);
+    cvCard.appendChild(cv);
+    out.appendChild(cvCard);
+
+    const card4 = el("div", "card");
+    card4.appendChild(el("h2", null, "这三样机器查不了，得你自己看"));
+    const ul = el("ul", "todo");
+    [
+      "<b>字体</b>：中文有没有变成方框？字号缩到印出来那么大还看得清吗？",
+      "<b>坐标轴</b>：上下右边框去掉了吗？刻度朝内吗？轴标签写单位了吗？",
+      "<b>内容</b>：这张图到底在说什么？——工具管不了这个。",
+    ].forEach(t => ul.appendChild(el("li", null, t)));
+    card4.appendChild(ul);
+    card4.appendChild(el("p", "note",
+      "顺便说一句：期刊现在已经在用自动化工具查图像重复了（ASM 从 2023 年起用 Imagetwin）。" +
+      "而 2026 年的一项研究发现，<b>24 位博士级审稿人判别 AI 伪造的 western blot，准确率只有 50.5%</b>——等于抛硬币。" +
+      "所以「看起来没问题」已经不是证据了。能拿出来的只有可复现：<b>图由代码生成，脚本和数据都留着</b>。"));
+    out.appendChild(card4);
+  }
+
+  // ---------- 事件 ----------
+  drop.addEventListener("click", () => input.click());
+  input.addEventListener("change", e => { if (e.target.files[0]) check(e.target.files[0]); });
+  ["dragenter", "dragover"].forEach(t => drop.addEventListener(t, e => {
+    e.preventDefault(); drop.classList.add("over");
+  }));
+  ["dragleave", "drop"].forEach(t => drop.addEventListener(t, e => {
+    e.preventDefault(); drop.classList.remove("over");
+  }));
+  drop.addEventListener("drop", e => {
+    const f = e.dataTransfer.files[0];
+    if (f) check(f);
+  });
+})();
+</script>
+</body>
+</html>

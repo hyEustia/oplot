@@ -71,7 +71,7 @@ def kde2d(pts, out='kde2d.png', n=220, bw=0.35, labels=None):
     x, y = pts[:, 0], pts[:, 1]
     XX, YY = np.meshgrid(xc, yc)
 
-    fig, ax = plt.subplots(figsize=(3.4, 3.0))
+    fig, ax = plt.subplots(figsize=(3.6, 3.2))
     cf = ax.contourf(XX, YY, ZZ, levels=14, cmap=CMAP, alpha=.92)
     # 等值线最低层要抬离 0：数据范围外密度恒为 0，自动分层会
     # 沿着网格边界画出一圈白色阶梯，看着像脏点。
