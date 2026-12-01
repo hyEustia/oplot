@@ -271,7 +271,8 @@
     const card2 = el("div", "card");
     card2.appendChild(el("h2", null, "配色"));
     const rowC = el("div", "row");
-    rowC.appendChild(el("div", "k", `主要颜色 <span class="status ${colorStatus}">${colorStatus === "s-ok" ? "可以" : (colorStatus === "s-bad" ? "危险" : "注意")}</span>`));
+    const colorLabel = { "s-ok": "可以", "s-warn": "注意", "s-bad": "危险", "s-na": "无彩色" }[colorStatus] || "?";
+    rowC.appendChild(el("div", "k", `主要颜色 <span class="status ${colorStatus}">${colorLabel}</span>`));
     card2.appendChild(rowC);
     card2.appendChild(el("p", "note", colorText));
 
@@ -319,7 +320,6 @@
 
     const cvCard = el("div", "card");
     cvCard.appendChild(el("h2", null, "图"));
-    cv.appendChild(cv);
     cvCard.appendChild(cv);
     out.appendChild(cvCard);
 
