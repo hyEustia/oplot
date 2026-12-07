@@ -268,6 +268,61 @@
     card1.appendChild(el("p", "note", `期刊普遍要求 <code>≥300 DPI</code>，且按最终印刷尺寸出图。把 96 DPI 的图「改成 300 DPI」只是改了个标签，像素还是那么多。`));
     out.appendChild(card1);
 
+    // ---- 缩印检查：期刊把图印成多宽 ----
+    const cardW = el("div", "card");
+    cardW.appendChild(el("h2", null, "如果期刊把它印成……"));
+    cardW.appendChild(el("p", "note",
+      "这是最常见的一种翻车：图按 17 cm 设计，期刊印成 8.5 cm 单栏——<b>所有的字都缩到一半</b>。下面的数是算出来的，不是猜的。"));
+
+    const rowW = el("div", "row");
+    rowW.appendChild(el("div", "k", "目标宽度"));
+    const inputWrap = el("div", "v");
+    const inp = document.createElement("input");
+    inp.type = "number"; inp.value = 8.5; inp.min = 1; inp.max = 40; inp.step = 0.1;
+    inp.style.cssText = "width:72px;padding:3px 6px;border:1px solid #e2e2e2;border-radius:6px;font:inherit;text-align:right";
+    inputWrap.appendChild(inp);
+    inputWrap.appendChild(document.createTextNode(" cm"));
+    rowW.appendChild(inputWrap);
+    cardW.appendChild(rowW);
+
+    const rowF = el("div", "row");
+    rowF.appendChild(el("div", "k", "你图上最小的字（可选）"));
+    const fWrap = el("div", "v");
+    const inpF = document.createElement("input");
+    inpF.type = "number"; inpF.value = 7; inpF.min = 1; inpF.max = 40; inpF.step = 0.5;
+    inpF.style.cssText = inp.style.cssText;
+    fWrap.appendChild(inpF);
+    fWrap.appendChild(document.createTextNode(" pt"));
+    rowF.appendChild(fWrap);
+    cardW.appendChild(rowF);
+
+    const verdict = el("p", "note");
+    cardW.appendChild(verdict);
+
+    function recompute() {
+      const target = parseFloat(inp.value) || 8.5;
+      const fontPt = parseFloat(inpF.value) || 7;
+      const natural = W / (dpi || 300) * 2.54;      // 这张图「本来」多宽
+      const scale = target / natural;
+      const finalPt = fontPt * scale;
+      let st, msg;
+      if (scale < 0.7)      { st = "s-bad";  msg = "缩得太狠"; }
+      else if (scale < 0.85) { st = "s-warn"; msg = "会缩一些"; }
+      else if (scale > 1.4)  { st = "s-warn"; msg = "被放大了"; }
+      else                   { st = "s-ok";   msg = "基本不缩"; }
+      verdict.innerHTML =
+        `这张图本来印出来 <b>${natural.toFixed(1)} cm</b> 宽；印成 <b>${target.toFixed(1)} cm</b> ` +
+        `→ 缩放 <b>${scale.toFixed(2)}×</b> <span class="status ${st}">${msg}</span><br>` +
+        `你标的 ${fontPt} pt 字，印出来大约是 <b>${finalPt.toFixed(1)} pt</b>。` +
+        (finalPt < 5
+          ? `<br><b style="color:#b91c1c">低于 5 pt 基本读不了</b>——期刊要求通常 ≥6-7 pt。`
+          : (finalPt < 6 ? `<br>偏小，期刊一般要求 ≥6-7 pt。` : ""));
+    }
+    inp.addEventListener("input", recompute);
+    inpF.addEventListener("input", recompute);
+    recompute();
+    out.appendChild(cardW);
+
     const card2 = el("div", "card");
     card2.appendChild(el("h2", null, "配色"));
     const rowC = el("div", "row");
